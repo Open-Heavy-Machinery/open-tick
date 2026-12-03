@@ -2,7 +2,9 @@
 
 All notable changes to open-tick. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/), with the pre-1.0 rule that any minor release may change the API.
 
-## [Unreleased]: v0.5, profiles
+## [0.5.0-beta.1] (2026-12-03): profiles, before open-crank's
+
+A pre-release. v0.5's exit criterion 2 is met (a profile with a missing provenance fails the build, and so does each of the strict loader's cases). Criterion 1 is open-crank's v0.5 work: its machine and engine as profiles, which needs to pin the profile compiler in a tag. This is that tag. v0.5.0 follows when criterion 1 is met.
 
 ### Added
 
