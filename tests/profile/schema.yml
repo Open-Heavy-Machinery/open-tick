@@ -1,0 +1,50 @@
+# Every field type the profile compiler emits, for tests/test_profile_c.c.
+otk-profile-schema: 1
+application: open-tick tests
+provenance:
+  Choice: A test's choice.
+  Measured: Measured.
+c:
+  include: [all_types.h]
+kinds:
+  engine:
+    sections:
+      engine:
+        c: {type: TpEngine, name: "TP_ENGINE_{NAME}"}
+        fields:
+          inertia: {type: real, unit: kg·m², min: 0}
+          torque:
+            type: curve
+            x: {unit: rpm, min: 0}
+            y: {unit: Nm}
+            members: {x: xs, y: ys, n: count}
+          id: {type: uint, format: hex, max: 0x1FFFFFFF}
+          offset: {type: int, min: -1000, max: 1000}
+          enabled: {type: bool}
+          label: {type: string}
+          mode: {type: enum, values: {idle: TP_MODE_IDLE, run: TP_MODE_RUN}}
+  machine:
+    sections:
+      machine:
+        c: {type: TpMachine, name: "TP_MACHINE_{NAME}"}
+        fields:
+          engines:
+            type: list
+            c_type: TpInstance
+            count_member: n_engines
+            min_len: 1
+            max_len: 4
+            item:
+              type: record
+              fields:
+                address: {type: uint, format: hex, max: 253}
+                engine: {type: ref, kind: engine, section: engine}
+          periods_ms: {type: list, c_type: uint16_t, count_member: n_periods, item: {type: uint, unit: ms, max: 65535}}
+          band:
+            type: record
+            fields:
+              lo: {type: real, unit: rpm}
+              hi: {type: real, unit: rpm}
+          spare: {type: ref, kind: engine, section: engine}
+      fidelity:
+        fidelity: {source: open-tick tests}

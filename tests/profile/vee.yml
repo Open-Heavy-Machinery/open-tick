@@ -1,0 +1,11 @@
+otk-profile: 1
+kind: engine
+name: vee
+engine:
+  inertia: {value: 0.1, provenance: Choice}
+  torque: {value: [[0, 0.1], [1e3, 2.5e-7]], provenance: Choice}
+  id: {value: 0, provenance: Choice}
+  offset: {value: 1000, provenance: Choice}
+  enabled: {value: false, provenance: Choice}
+  label: {value: "", provenance: Choice}
+  mode: {value: idle, provenance: Choice}

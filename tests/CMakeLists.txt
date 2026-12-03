@@ -82,3 +82,23 @@ target_compile_options(otk-bridge-vectors PRIVATE ${OTK_WARNINGS})
 otk_c11(otk-bridge-vectors)
 target_link_libraries(otk-bridge-vectors PRIVATE opentick_core)
 add_test(NAME bridge_vectors_gen COMMAND otk-bridge-vectors gen ${CMAKE_CURRENT_BINARY_DIR}/bridge_stimulus.txt)
+
+# The profile compiler (tools/profile/, docs/profile-format.md): its Python
+# tests (the strict loader, provenance, every error), and its C compiled and
+# read back, every field type of tests/profile/schema.yml bit for bit. They
+# need the Python of tools/profile/install.sh.
+include(${PROJECT_SOURCE_DIR}/tools/profile/OtkProfile.cmake)
+add_test(NAME profile_compiler
+         COMMAND ${OTK_PROFILE_PYTHON} -I -B -m unittest discover -s ${PROJECT_SOURCE_DIR}/tools/profile/tests)
+set(OTK_TEST_PROFILES ${CMAKE_CURRENT_SOURCE_DIR}/profile/six.yml ${CMAKE_CURRENT_SOURCE_DIR}/profile/vee.yml
+                      ${CMAKE_CURRENT_SOURCE_DIR}/profile/pair.yml)
+otk_test(test_profile_c)
+otk_profile_c(TARGET test_profile_c SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/profile/schema.yml
+              PROFILES ${OTK_TEST_PROFILES} OUT ${CMAKE_CURRENT_BINARY_DIR}/profile/test_profiles)
+target_include_directories(test_profile_c PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/profile)
+add_test(NAME test_profile_c COMMAND test_profile_c)
+otk_profile_fidelity(NAME test_profile_fidelity SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/profile/schema.yml
+                     PROFILE pair PROFILES ${OTK_TEST_PROFILES} OUT ${CMAKE_CURRENT_BINARY_DIR}/profile/pair.fidelity.csv)
+add_test(NAME profile_fidelity
+         COMMAND ${CMAKE_COMMAND} -E compare_files ${CMAKE_CURRENT_SOURCE_DIR}/profile/pair.fidelity.csv
+                 ${CMAKE_CURRENT_BINARY_DIR}/profile/pair.fidelity.csv)

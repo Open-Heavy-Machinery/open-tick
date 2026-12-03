@@ -15,7 +15,7 @@ Scope is deliberately narrow, as in open-crank. Each milestone is small enough t
 | **v0.3** (done) | Transport faults | open-crank v0.3 |
 | **v0.3.1** (done) | Frame logs: every frame of a run, with logical and bus time | open-rig v0.3 (bus view) |
 | **v0.4** (done, `v0.4.0`) | Tang Nano 20K bridge, hard driver, fidelity contract v1 | open-crank v0.4 |
-| **v0.5** | Profiles: YAML compiled to C | open-crank v0.5 |
+| **v0.5** (in progress) | Profiles: YAML compiled to C | open-crank v0.5 |
 | **Track R** | Renode virtual-time driver (parallel) | open-crank Track R |
 | **When a sibling starts** | open-robots in SIL, Raspberry Pi Pico bridge, register-mapped slaves | open-robots |
 
@@ -153,10 +153,15 @@ Out of scope: a real bus-off, error frames, arbitration and bus load.
 
 **In scope.** A YAML-to-C compiler in open-tick; each application defines its own schema. Parameters, wiring, provenance and fidelity requirements only, never equations.
 
+**Status:** in progress.
+- the compiler is built: [`tools/profile/otk_profile.py`](tools/profile/otk_profile.py), its installer (PyYAML pinned by SHA-256, a venv in `~/.cache`) and its CMake functions. The format is a contract, [docs/profile-format.md](docs/profile-format.md): it generates C initialisers, the machine-side fidelity file and the tables of a parameter document, which CI checks against the profiles;
+- `otk-flywheel`'s machine is a profile ([examples/flywheel/profiles/](examples/flywheel/profiles/)), with its traces, frame logs and verdicts byte-identical to the hand-written version, and its fidelity file generated identical to the committed one;
+- open-crank's profiles come next (open-crank v0.5).
+
 **Exit criteria**
 
-1. open-crank's two-engine machine and its `d936la6` engine are expressed as profiles, and every scenario's trace is bit-identical to the hand-written version.
-2. A profile with a missing provenance entry fails the build.
+- [ ] 1. open-crank's single-engine machine and its `d936la6` engine are expressed as profiles, and every existing scenario's trace is bit-identical to the hand-written version. The `twin` and `mixed` machines exist only as profiles, and two runs of each give the same trace byte for byte. *(Reworded for v0.5's design: it asked the two-engine machine's traces to equal "the hand-written version", which does not exist.)*
+- [x] 2. A profile with a missing provenance entry fails the build. *So do the strict loader's other cases (duplicate keys, YAML 1.1 booleans, unknown and missing keys, wrong types, values out of range), each with a test that names the file, the line and the key (`tools/profile/tests/test_otk_profile.py`, the CTest `profile_compiler`). The compiler exits 1, and the build step that runs it fails.*
 
 ---
 

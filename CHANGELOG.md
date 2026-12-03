@@ -2,6 +2,20 @@
 
 All notable changes to open-tick. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/), with the pre-1.0 rule that any minor release may change the API.
 
+## [Unreleased]: v0.5, profiles
+
+### Added
+
+- **The profile compiler**, [`tools/profile/otk_profile.py`](tools/profile/otk_profile.py): machines described by YAML profiles (parameters, wiring, provenance, fidelity requirements; never equations) against the application's schema, compiled at build time to C initialisers, the machine-side fidelity file (`otk-fidelity 1`) and the tables of a parameter document. The format is a contract, [docs/profile-format.md](docs/profile-format.md) (`otk-profile 1`). Its strict loader refuses duplicate keys, YAML 1.1 booleans and numbers, unknown and missing keys, wrong types and values out of range, and a value without a provenance from the schema's closed set; every error names the file, the line and the key. Doubles are printed so that they parse to the same bits.
+- **`tools/profile/install.sh`**: the compiler's Python, a venv in `~/.cache/open-tick/profile` with PyYAML 6.0.3 pinned by SHA-256 (`tools/profile/requirements.lock`), for `python3` 3.9 to 3.14, without sudo. **`tools/profile/OtkProfile.cmake`**: `otk_profile_c()`, `otk_profile_fidelity()` and `otk_profile_doc_test()` for applications.
+- Tests: `profile_compiler` (the compiler's Python tests), `test_profile_c` (every field type compiled and read back bit for bit), and ten mutations of the compiler in `tools/mutation_check.sh`. CI runs the compiler's tests on Ubuntu and macOS.
+
+### Changed
+
+- **`otk-flywheel`'s machine is a profile**, [examples/flywheel/profiles/flywheel.yml](examples/flywheel/profiles/flywheel.yml), with its provenance in [examples/flywheel/parameters.md](examples/flywheel/parameters.md). Its traces, frame logs and verdicts are byte-identical to before; `examples/flywheel/fidelity.csv` is checked against the one generated from the profile.
+- **Building the tests or the example needs `tools/profile/install.sh` first.** The core, and an application that includes open-tick without profiles, do not.
+- **ROADMAP v0.5's exit criterion 1 is reworded**: it asked a two-engine machine's traces to equal a hand-written version, which does not exist.
+
 ## [0.4.0] (2026-11-28): the Tang Nano 20K bridge, with Level 2's ECU in the loop
 
 v0.4's four exit criteria are met. Criterion 2, the one beta.1 left open, is met through this bridge by open-crank v0.4.0: its reference engine ECU, on a NUCLEO-G431KB, synchronises on the 60−2 crank and the cam this bridge generates from the plant's angle and holds a requested speed in a closed loop, with every one of its injections captured here (open-crank `docs/measurements/2026-11-28-hil/`, open-crank#55). Those runs also found three things in the hard loop, fixed below.
