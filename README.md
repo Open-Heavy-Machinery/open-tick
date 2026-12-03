@@ -30,9 +30,10 @@ Applications depend on open-tick, never the other way round, and CI checks it.
 
 ## Building
 
-Any host with a C11 compiler and CMake 3.20 or newer builds the core. The host zone (pacer, drivers, SocketCAN) needs Linux.
+Any host with a C11 compiler and CMake 3.20 or newer builds the core. The host zone (pacer, drivers, SocketCAN) needs Linux. The tests and the example also need the profile compiler's Python (v0.5, [docs/profile-format.md](docs/profile-format.md)): `tools/profile/install.sh` builds it in `~/.cache` from `python3` 3.10 to 3.14, with PyYAML pinned by SHA-256, without sudo.
 
 ```sh
+tools/profile/install.sh
 cmake -S . -B build
 cmake --build build
 ctest --test-dir build --output-on-failure
@@ -87,16 +88,16 @@ open-tick/
 ├── host/        Linux: pacer, drivers, SocketCAN bridge
 ├── examples/    otk-flywheel
 ├── tests/       unit tests and their data
-├── tools/       dependency and mutation checks
-└── docs/        trace, criteria, verdict and frame log formats; link faults; open-crank integration
+├── tools/       dependency and mutation checks; the profile compiler (tools/profile/)
+└── docs/        trace, criteria, verdict, frame log and profile formats; link faults; open-crank integration
 ```
 
 ## Checks
 
 - `tools/check_deps.sh`: `core/` uses ISO C only, and nothing includes an application.
-- `tools/mutation_check.sh`: breaks 47 behaviours on purpose and requires the tests to notice each one. Eight of them are in the SocketCAN bridge's timestamps and own frames, and need a CAN interface (`vcan0`, or a private one with `unshare -rn`; see the script's header); CI gives them one.
+- `tools/mutation_check.sh`: breaks 102 behaviours on purpose and requires the tests to notice each one. Ten of them need a CAN interface (`vcan0`, or a private one with `unshare -rn`; see the script's header); CI gives them one.
 
-CI runs both, plus gcc and clang in Debug and Release with warnings as errors, a sanitizer build, a core-only build on macOS, and the SocketCAN bridge on `vcan` when the runner allows it.
+CI runs both, plus gcc and clang in Debug and Release with warnings as errors, a sanitizer build, a core-only build on macOS, the profile compiler's tests on Ubuntu and macOS, and the SocketCAN bridge on `vcan` when the runner allows it.
 
 ## What it is not
 

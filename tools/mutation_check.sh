@@ -30,7 +30,8 @@
 # (0 <= i < n), so that n runners share the work (CI runs four). The union of
 # the n shards is the whole check; each shard prints its own count.
 #
-# Usage: tools/mutation_check.sh   (needs cmake, a C compiler, python3)
+# Usage: tools/mutation_check.sh   (needs cmake, a C compiler, python3, and the
+# profile compiler's Python: tools/profile/install.sh)
 set -euo pipefail
 
 shard_i=0
@@ -341,6 +342,43 @@ mutate "flywheel: the fidelity delay leaves out the round trip" $FLYWHEEL \
     "g_fid_bridge.dut_to_plant_delay_ns = otk_hard_dut_to_plant_ns(h, (uint64_t)STEP_MS * 1000000U, CYCLE_NS, rtt_ns);" "g_fid_bridge.dut_to_plant_delay_ns = g_fid_bridge.lead_ns;"
 mutate "flywheel: an aborted hard run exits 0" $FLYWHEEL \
     "result == OTK_HARD_DEGRADED ? EXIT_DEGRADED : EXIT_ABORTED;" "result == OTK_HARD_DEGRADED ? EXIT_DEGRADED : 0;"
+
+# The profile compiler (tools/profile/otk_profile.py, docs/profile-format.md):
+# each rule of its strict loader, provenance, the doubles' bits and the
+# document check. The flywheel's profile must reach its physics and its oracle.
+PROFILE=tools/profile/otk_profile.py
+mutate "profile: a duplicate key is accepted" $PROFILE \
+    "        if key in out:" "        if False:"
+mutate "profile: YAML 1.1 booleans (on, no, ...) are read as strings" $PROFILE \
+    "    if text in _YAML11_BOOLS:" "    if False:"
+mutate "profile: an unknown key is accepted" $PROFILE \
+    "        if k not in allowed:
+            known" "        if False:
+            known"
+mutate "profile: a missing key is accepted" $PROFILE \
+    "    for k in required:
+        if k not in node.value:" "    for k in required:
+        if False:"
+mutate "profile: a missing provenance is accepted" $PROFILE \
+    'd = need_map(node, ctx, required=("value", "provenance"), optional=("note",))
+        p = d["provenance"]' 'd = need_map(node, ctx, required=("value",), optional=("note", "provenance"))
+        p = d.get("provenance", Node("Choice", 0))'
+mutate "profile: an unknown provenance is accepted" $PROFILE \
+    "        if label not in self.schema.provenance:
+            raise ctx.at(\"provenance\")" "        if False:
+            raise ctx.at(\"provenance\")"
+mutate "profile: a value above its maximum is accepted" $PROFILE \
+    "            if f.max is not None and v > f.max:" "            if False:"
+mutate "profile: a number with a fraction is a whole number" $PROFILE \
+    'raise ctx.err(node, f"expected a whole number, found {_type_name(v)}")' 'v = int(v)'
+mutate "profile: doubles printed to 15 digits" $PROFILE \
+    "    r = repr(float(x))" "    r = '%.15g' % float(x)"
+mutate "profile: the document check passes when a table differs" $PROFILE \
+    "            elif old != new:" "            elif False:"
+mutate "flywheel: the profile's inertia ignored" $FLYWHEEL \
+    "/ PLANT->inertia_kgm2;" "/ 0.0021;"
+mutate "flywheel: the TARGET period not taken from the profile" $FLYWHEEL \
+    "m->t_ms % MACHINE->target_period_ms == 0U" "m->t_ms % 30U == 0U"
 if [[ $can_rc -eq 0 ]]; then
     mutate "hard loop: CAN frames sent when queued, not at their step" $LOOP \
         "        if (due > until) {

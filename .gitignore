@@ -60,3 +60,6 @@ build-*/
 
 # Gateware builds (gateware/tang_nano_20k/build.sh)
 build-gateware/
+
+# Python (the profile compiler and its tests)
+__pycache__/

@@ -1,0 +1,61 @@
+# otk-flywheel's machine (docs/profile-format.md). The plant is a first-order
+# sketch and these numbers make it behave plausibly, nothing more: the example
+# shows open-tick's pieces together, it models no real motor.
+otk-profile: 1
+kind: machine
+name: flywheel
+description: A DC motor spinning a flywheel, with an operator panel; otk-flywheel's machine.
+
+plant:
+  inertia_kgm2:
+    value: 0.002
+    provenance: Choice
+    note: Small enough that a step of target speed settles within a second at the toy controller's gains.
+  stall_torque_nm:
+    value: 1.5
+    provenance: Choice
+    note: The motor's torque at 0 rpm and full duty; the torque falls linearly to zero at the no-load speed.
+  no_load_rpm:
+    value: 3000
+    provenance: Choice
+    note: The motor's no-load speed at full duty.
+  friction_nm:
+    value: 0.02
+    provenance: Choice
+    note: Constant while the wheel turns, zero at rest.
+
+machine:
+  step_ms:
+    value: 10
+    provenance: Choice
+    note: The machine steps every 10 ms; the toy controller runs at the same period and refuses another.
+  target_period_ms:
+    value: 20
+    provenance: Choice
+    note: The operator panel's TARGET frame.
+  duty_timeout_ms:
+    value: 100
+    provenance: Choice
+    note: A silent controller means zero duty. The oracle's duty_pct goes stale after the same time.
+  analog_full_scale_rpm:
+    value: 3000
+    provenance: Derived
+    note: The motor's no-load speed, so analog output 0 spans the speeds the wheel can reach.
+
+fidelity:
+  - signal: wheel
+    direction: to_dut
+    transport: rotary
+    max_rate_hz: 2900
+    resolution_ns: 100
+    logic_v: 3.3
+    provenance: Choice
+    note: >-
+      Set when the file was added (v0.4), with no reason recorded. 2900 Hz is 58 edges a
+      revolution (a 60−2 wheel) at 3000 rpm, the motor's no-load speed; 100 ns and 3.3 V
+      came with it.
+  - signal: speed_analog
+    direction: to_dut
+    transport: analog
+    provenance: Choice
+    note: Analog output 0 is declared, with no requirement on it.

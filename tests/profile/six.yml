@@ -1,0 +1,14 @@
+otk-profile: 1
+kind: engine
+name: six
+engine:
+  inertia: {value: 1.85, provenance: Choice}
+  torque:
+    value: [[600, 950], [1000, 1280.5], [1900, 1200]]
+    provenance: Measured
+    note: "A curve | with a pipe."
+  id: {value: 0x18FEF100, provenance: Choice}
+  offset: {value: -7, provenance: Choice}
+  enabled: {value: true, provenance: Choice}
+  label: {value: "six \"A6\" — 10.5 L", provenance: Choice}
+  mode: {value: run, provenance: Choice}

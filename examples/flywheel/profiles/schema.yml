@@ -1,0 +1,33 @@
+# The flywheel example's profile schema (docs/profile-format.md): which
+# sections a flywheel profile has, which C struct each becomes, and which
+# provenance labels its values may carry.
+otk-profile-schema: 1
+application: otk-flywheel
+provenance:
+  Estimate: Engineering judgement, with the reasoning given.
+  Choice: A decision of the example, not a property of any real machine.
+  Derived: Computed from other entries.
+c:
+  include: [flywheel_params.h]
+kinds:
+  machine:
+    sections:
+      plant:
+        title: The DC motor and the flywheel
+        c: {type: FlywheelPlant, name: "PLANT_{NAME}"}
+        fields:
+          inertia_kgm2: {type: real, unit: kg·m², min: 0.000001}
+          stall_torque_nm: {type: real, unit: Nm, min: 0}
+          no_load_rpm: {type: real, unit: rpm, min: 1}
+          friction_nm: {type: real, unit: Nm, min: 0}
+      machine:
+        title: The machine around the plant
+        c: {type: FlywheelMachine, name: "MACHINE_{NAME}"}
+        fields:
+          step_ms: {type: uint, unit: ms, min: 1, max: 1000}
+          target_period_ms: {type: uint, unit: ms, min: 1, max: 60000}
+          duty_timeout_ms: {type: uint, unit: ms, min: 1, max: 60000}
+          analog_full_scale_rpm: {type: real, unit: rpm, min: 1}
+      fidelity:
+        title: What a hard run requires of the bridge
+        fidelity: {source: otk-flywheel}

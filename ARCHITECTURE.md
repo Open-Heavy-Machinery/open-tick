@@ -260,6 +260,16 @@ The parser and checker of [docs/bridge-protocol.md §7](docs/bridge-protocol.md#
 
 **Why matching by direction and transport, not by name.** The bridge does not know the machine's signal names, and its channels of one kind are interchangeable: a machine row takes the next free one.
 
+### 3.17 Profiles (`tools/profile/`) *(v0.5, in progress)*
+
+A profile describes a machine by its parameters, wiring, provenance and fidelity requirements in YAML; the application's schema says which C structs they fill. The compiler, [`tools/profile/otk_profile.py`](tools/profile/otk_profile.py), generates C initialisers, the machine-side fidelity file and the tables of the application's parameter document at build time ([docs/profile-format.md](docs/profile-format.md)).
+
+**Why it is a build tool and not part of `core/`.** The simulation still reads C structs: profiles only write them. `core/` keeps no dependency beyond ISO C, and an application that includes open-tick without profiles needs no Python. The compiler is Python with PyYAML, pinned by SHA-256 in [`tools/profile/requirements.lock`](tools/profile/requirements.lock) and installed into a venv of its own by [`tools/profile/install.sh`](tools/profile/install.sh), as the FPGA toolchain is (§3.13).
+
+**Why its own loader over PyYAML.** PyYAML parses, but the compiler turns nodes into values itself: it refuses duplicate keys, YAML 1.1's booleans (`on`, `no`) and numbers (`010`, `1_000`), unknown and missing keys, and every error names the file, the line and the key.
+
+**Why the traces stay byte-identical.** Doubles are printed with Python's `repr`, the shortest decimal that parses back to the same bits, and the equations do not move: `otk-flywheel`'s traces, frame logs and verdicts are the same after its machine moved to a profile.
+
 ## 4. Consuming open-tick
 
 open-tick builds as a subproject, through `add_subdirectory` (a submodule or a sibling checkout) or `FetchContent`. As a subproject it builds only its libraries. Tests and examples are off unless the parent turns them on (`OTK_BUILD_TESTS`, `OTK_BUILD_EXAMPLES`).
@@ -303,4 +313,5 @@ open-crank consumes it as a git submodule in `external/open-tick`; what that cha
 - **`test_hard_can`** (needs a CAN interface, like `test_socketcan`) sends frames at their step on a synthetic mapping and through the whole loop, reads them back with kernel timestamps and maps them onto the bridge.
 - **`example_flywheel_hard`** runs `otk-flywheel --driver hard` against the fake bridge as a program (`otk-fake-bridge`): an ok run with its trace and budget (and its frame log on the bridge's clock when there is a CAN interface), an aborted run (exit 4), and a bridge that is not fresh, refused.
 - The hard driver's tests run in real time, so `ctest` runs them alone (`RUN_SERIAL`). The tests that use the CAN interface take it one at a time, because each would see the others' frames.
-- **[`tools/mutation_check.sh`](tools/mutation_check.sh)** breaks 72 behaviours that applications rely on (62 without a CAN interface), and the tests must catch each one. Six are the bridge codec's, five the hard driver's host side, fourteen its step loop's (two of them need a CAN interface). Eight are the links' faults (one per fault, plus the order rule and the filter), four the links' reports, six the frame log writer's and two `otk-flywheel`'s.
+- **[`tools/mutation_check.sh`](tools/mutation_check.sh)** breaks 102 behaviours that applications rely on (92 without a CAN interface), and the tests must catch each one. By area: the hard driver's step loop 19, the links 12, the profile compiler 10, the fidelity contract 9, the SocketCAN bridge 8, `otk-flywheel` 8, the bridge codec 6, the frame log writer 6, the hard driver's host side 5, the scenario 5, CAN, the player and the trace 3 each, the pacer and the signals 2 each, and the verdict file 1. The ten that need a CAN interface are the SocketCAN bridge's eight and two of the step loop's.
+- **The profile compiler** (v0.5) has its own tests: `profile_compiler` runs `tools/profile/tests/` (every rule of the strict loader and of provenance, each error with its file, line and key; the doubles' bits; the document check), `test_profile_c` compiles the C generated from [tests/profile/](tests/profile/) and reads every field type back bit for bit, and `example_flywheel_parameters_doc` and `example_flywheel_fidelity` check the flywheel's document and fidelity file against its profile.

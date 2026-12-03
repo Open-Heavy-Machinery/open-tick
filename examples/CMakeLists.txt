@@ -1,13 +1,32 @@
 # Examples: small programs that show open-tick's pieces working together.
 # They are run as tests too, so an example that stops working fails the build.
 
+# The flywheel's machine is a profile (docs/profile-format.md), compiled to C
+# at build time: building the example needs tools/profile/install.sh.
+include(${PROJECT_SOURCE_DIR}/tools/profile/OtkProfile.cmake)
+set(FLYWHEEL_SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/flywheel/profiles/schema.yml)
+set(FLYWHEEL_PROFILES ${CMAKE_CURRENT_SOURCE_DIR}/flywheel/profiles/flywheel.yml)
+
 add_executable(otk-flywheel flywheel/flywheel.c)
+otk_profile_c(TARGET otk-flywheel SCHEMA ${FLYWHEEL_SCHEMA} PROFILES ${FLYWHEEL_PROFILES}
+              OUT ${CMAKE_CURRENT_BINARY_DIR}/profiles/flywheel_profiles)
+target_include_directories(otk-flywheel PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/flywheel)
 target_compile_options(otk-flywheel PRIVATE ${OTK_WARNINGS})
 otk_c11(otk-flywheel)
 target_link_libraries(otk-flywheel PRIVATE opentick_core opentick_host m)
 set_target_properties(otk-flywheel PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+otk_profile_fidelity(NAME flywheel_fidelity SCHEMA ${FLYWHEEL_SCHEMA} PROFILE flywheel PROFILES ${FLYWHEEL_PROFILES}
+                     OUT ${CMAKE_CURRENT_BINARY_DIR}/profiles/flywheel.fidelity.csv)
 
 if(OTK_BUILD_TESTS)
+    # The profile: its tables in parameters.md, and its generated fidelity file
+    # against examples/flywheel/fidelity.csv, the one a hard run is given.
+    otk_profile_doc_test(NAME example_flywheel_parameters_doc SCHEMA ${FLYWHEEL_SCHEMA}
+                         DOC ${CMAKE_CURRENT_SOURCE_DIR}/flywheel/parameters.md PROFILES ${FLYWHEEL_PROFILES})
+    add_test(NAME example_flywheel_fidelity
+             COMMAND ${CMAKE_COMMAND} -E compare_files ${CMAKE_CURRENT_SOURCE_DIR}/flywheel/fidelity.csv
+                     ${CMAKE_CURRENT_BINARY_DIR}/profiles/flywheel.fidelity.csv)
+
     set(FLYWHEEL_SCENARIO ${CMAKE_CURRENT_SOURCE_DIR}/flywheel/step.csv)
     set(FLYWHEEL_OUT ${CMAKE_CURRENT_BINARY_DIR})
 

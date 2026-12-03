@@ -21,6 +21,8 @@ jobs:
         build_type: [Debug, Release]
     steps:
       - uses: actions/checkout@v4
+      - name: The profile compiler's Python (tools/profile/install.sh)
+        run: tools/profile/install.sh
       - name: Configure
         run: >
           cmake -S . -B build
@@ -33,11 +35,16 @@ jobs:
         run: ctest --test-dir build --output-on-failure
 
   core-only:
-    name: core on a non-Linux host (macOS)
+    name: core on a non-Linux host (macOS), with the profile compiler's tests
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build and test core; the host zone is Linux-only and is left out
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12" # the lock has wheels for CPython 3.10 to 3.14
+      - name: The profile compiler's Python (tools/profile/install.sh)
+        run: tools/profile/install.sh
+      - name: Build and test core and the profile compiler; the host zone is Linux-only and is left out
         run: |
           cmake -S . -B build -DOTK_WERROR=ON
           cmake --build build -j
@@ -50,6 +57,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build and test as the README says
         run: |
+          tools/profile/install.sh
           cmake -S . -B build
           cmake --build build
           ctest --test-dir build --output-on-failure
@@ -69,6 +77,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: The profile compiler's Python (tools/profile/install.sh)
+        run: tools/profile/install.sh
       - name: Keep ASan working on kernels with high ASLR entropy
         run: sudo sysctl -w vm.mmap_rnd_bits=28
       - name: Configure
@@ -89,6 +99,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: The profile compiler's Python (tools/profile/install.sh)
+        run: tools/profile/install.sh
       - name: Set up vcan0 with a CAN FD MTU
         id: vcan
         run: |
@@ -118,6 +130,36 @@ jobs:
       - name: Report that the bridge was not tested
         if: steps.vcan.outputs.available != 'yes'
         run: echo "::warning::vcan is not available on this runner; the SocketCAN bridge and CAN on the bridge's clock were NOT tested"
+
+  profiles:
+    name: profile compiler (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.10", "3.14"] # the ends of the range the installer accepts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install from the lock, then check that it is there
+        run: |
+          tools/profile/install.sh
+          tools/profile/install.sh --check
+          cat ~/.cache/open-tick/profile/MANIFEST.txt
+      - name: The compiler's tests (strict loader, provenance, C, fidelity, documents)
+        run: |
+          "$(tools/profile/install.sh)" -I -B -m unittest discover -v -s tools/profile/tests
+      - name: The flywheel's profile, its document and its fidelity file
+        run: |
+          py=$(tools/profile/install.sh)
+          s=examples/flywheel/profiles/schema.yml
+          p=examples/flywheel/profiles/flywheel.yml
+          "$py" -I tools/profile/otk_profile.py doc --schema $s --doc examples/flywheel/parameters.md --check $p
+          "$py" -I tools/profile/otk_profile.py fidelity --schema $s --profile flywheel --out fidelity.csv $p
+          cmp fidelity.csv examples/flywheel/fidelity.csv
 
   dependencies:
     name: dependency rule (core is ISO C; no application headers)
@@ -165,6 +207,8 @@ jobs:
         shard: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v4
+      - name: The profile compiler's Python (tools/profile/install.sh)
+        run: tools/profile/install.sh
       - name: Set up vcan0 with a CAN FD MTU, for the SocketCAN mutations
         run: |
           if ! sudo modprobe vcan 2>/dev/null; then
@@ -189,6 +233,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends iverilog
           iverilog -V 2>&1 | head -1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12" # the FPGA lock has wheels for CPython 3.10 to 3.13; the profile lock 3.10 to 3.14
+      - name: The profile compiler's Python (tools/profile/install.sh)
+        run: tools/profile/install.sh
       - name: Build the codec's script generator and judge
         run: |
           cmake -S . -B build -DOTK_WERROR=ON
@@ -197,9 +246,6 @@ jobs:
         run: gateware/tang_nano_20k/sim/run.sh build
       - name: Break each gateware behaviour; the simulation must catch it
         run: gateware/tang_nano_20k/sim/mutations.sh build
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12" # the lock has wheels for CPython 3.10 to 3.13
       - name: The pinned toolchain (every file by SHA-256)
         run: tools/fpga_toolchain.sh --synthesis-only
       - name: Build the bitstream twice; it must be the same

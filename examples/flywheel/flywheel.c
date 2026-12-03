@@ -58,7 +58,9 @@
  * This is an example, not an application: the plant is a first-order sketch
  * and the message set is made up. It exists to show the pieces together:
  * a signal table, a scenario, the player, CAN queues, a link, a trace and a
- * driver.
+ * driver. Since v0.5 its machine's parameters are a profile
+ * (profiles/flywheel.yml), compiled to C at build time by open-tick's profile
+ * compiler (docs/profile-format.md); their provenance is in parameters.md.
  */
 
 #include <errno.h>
@@ -79,7 +81,13 @@
 #include <opentick/scenario.h>
 #include <opentick/trace.h>
 
-#define STEP_MS 10U
+#include "flywheel_profiles.h" /* generated from profiles/flywheel.yml (parameters.md) */
+
+/* The machine's parameters are a profile (profiles/flywheel.yml): */
+static const FlywheelPlant *const PLANT = &PLANT_FLYWHEEL;
+static const FlywheelMachine *const MACHINE = &MACHINE_FLYWHEEL;
+#define STEP_MS (MACHINE->step_ms)
+#define DUT_PERIOD_MS 10U /* the toy controller's own period: it refuses a machine stepping at another */
 #define ID_SPEED 0x100U
 #define ID_TARGET 0x101U
 #define ID_DUTY 0x200U
@@ -87,7 +95,6 @@
 #define LINK_SEED_DEFAULT 1U /* the speed link's PRNG (jitter); --seed changes it */
 #define TICK_HZ 27000000U    /* the Tang Nano 20K's oscillator */
 #define STEP_TICKS (STEP_MS * (TICK_HZ / 1000U))
-#define FULL_SCALE_RPM 3000.0 /* analog output 0: the speed as a fraction of this */
 #define EXIT_DEGRADED 3
 #define EXIT_ABORTED 4
 #define CYCLE_NS 6000000U /* the BL616's forwarding cycle, as the hard loop's guess (§4.1) */
@@ -126,11 +133,6 @@ typedef struct {
     int duty_seen;
     double duty;        /* applied: zero once the command is stale */
 } Machine;
-
-static const double J_KGM2 = 0.002;
-static const double STALL_NM = 1.5;           /* motor torque at 0 rpm, full duty */
-static const double NO_LOAD_RAD_S = 3000.0 * PI / 30.0;
-static const uint64_t DUTY_TIMEOUT_MS = 100U; /* a silent controller means zero duty */
 
 static void machine_apply(void *ctx, OtkSignalId signal, double value) {
     Machine *m = ctx;
@@ -177,12 +179,13 @@ static OtkCanFrame u16_frame(uint32_t id, double value) {
 /* One step: physics, then the frames the machine sends. */
 static void machine_step(Machine *m, OtkCanQueue *to_dut) {
     const double dt = STEP_MS / 1000.0;
-    const int fresh = m->duty_seen && (m->t_ms - m->duty_ms) <= DUTY_TIMEOUT_MS;
+    const int fresh = m->duty_seen && (m->t_ms - m->duty_ms) <= MACHINE->duty_timeout_ms; /* silent: zero duty */
     m->duty = fresh ? m->duty_cmd : 0.0;
 
-    const double motor_nm = STALL_NM * (m->duty - m->omega / NO_LOAD_RAD_S);
-    const double friction_nm = (m->omega > 0.0) ? 0.02 : 0.0;
-    m->omega += dt * (motor_nm - friction_nm - m->load_nm) / J_KGM2;
+    const double no_load_rad_s = PLANT->no_load_rpm * PI / 30.0;
+    const double motor_nm = PLANT->stall_torque_nm * (m->duty - m->omega / no_load_rad_s);
+    const double friction_nm = (m->omega > 0.0) ? PLANT->friction_nm : 0.0;
+    m->omega += dt * (motor_nm - friction_nm - m->load_nm) / PLANT->inertia_kgm2;
     if (m->omega < 0.0) {
         m->omega = 0.0; /* the load brakes; it does not spin the wheel backwards */
     }
@@ -192,7 +195,7 @@ static void machine_step(Machine *m, OtkCanQueue *to_dut) {
         const OtkCanFrame f = u16_frame(ID_SPEED, rpm_of(m));
         (void)otk_can_queue_push(to_dut, &f);
     }
-    if (m->t_ms % 20U == 0U) {
+    if (m->t_ms % MACHINE->target_period_ms == 0U) {
         const OtkCanFrame f = u16_frame(ID_TARGET, m->target_rpm);
         (void)otk_can_queue_push(to_dut, &f);
     }
@@ -240,7 +243,7 @@ static void dut_step(Dut *d, uint64_t now_ms, OtkCanQueue *to_machine) {
         d->state = DUT_RUN;
         const double err = d->target_rpm - d->speed_rpm;
         const double p = 0.002 * err;
-        const double i_next = d->integral + 0.004 * err * (STEP_MS / 1000.0);
+        const double i_next = d->integral + 0.004 * err * (DUT_PERIOD_MS / 1000.0);
         const double out = p + i_next;
         if (out >= 0.0 && out <= 1.0) {
             d->integral = i_next; /* anti-windup: integrate only while not saturated */
@@ -275,9 +278,10 @@ static void trace_row(OtkTrace *t, const Machine *m, const Dut *d) {
 /* ---- Oracle: what the DUT sends, as the machine would see it ------------- */
 
 enum { OBS_DUTY_PCT, OBS_COUNT };
-static const OtkOracleObservable OBSERVABLES[OBS_COUNT] = {
-    /* The machine treats a duty command older than 100 ms as zero: so does the oracle. */
-    [OBS_DUTY_PCT] = { "duty_pct", 100U * OTK_NS_PER_MS, { false, 0.0 } },
+static OtkOracleObservable OBSERVABLES[OBS_COUNT] = {
+    /* The machine treats a duty command older than duty_timeout_ms as zero: so does
+     * the oracle. Its stale time is set from the profile in main(). */
+    [OBS_DUTY_PCT] = { "duty_pct", 0U, { false, 0.0 } },
 };
 
 static size_t decode(void *ctx, const OtkCanFrame *f, OtkOracleUpdate *out, size_t cap) {
@@ -538,7 +542,7 @@ static OtkBridgeSetpoint setpoint_of(double rpm) {
     if (otk_bridge_phase_inc(rpm, TICK_HZ, &inc)) {
         sp.crank_phase_inc = inc;
     }
-    sp.analog[0] = otk_bridge_analog(rpm / FULL_SCALE_RPM);
+    sp.analog[0] = otk_bridge_analog(rpm / MACHINE->analog_full_scale_rpm);
     return sp;
 }
 
@@ -556,6 +560,12 @@ int main(int argc, char **argv) {
     const char *fidelity_path = NULL, *bridge_fidelity_path = NULL;
     unsigned hard_h = OTK_HARD_DEFAULT_H;
     bool allow_reused = false;
+    if (MACHINE->step_ms != DUT_PERIOD_MS) {
+        fprintf(stderr, "otk-flywheel: the profile steps every %u ms; the toy controller runs every %u ms only\n",
+                (unsigned)MACHINE->step_ms, DUT_PERIOD_MS);
+        return 2;
+    }
+    OBSERVABLES[OBS_DUTY_PCT].stale = (OtkNs)MACHINE->duty_timeout_ms * OTK_NS_PER_MS;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--dev") == 0 && i + 1 < argc) {
             dev = argv[++i];
@@ -708,7 +718,7 @@ int main(int argc, char **argv) {
     otk_can_queue_init(&to_dut, 16U);
     otk_can_queue_init(&to_machine, 16U);
     otk_link_init(&speed_link, OTK_CAN_QUEUE_MAX, link_seed);
-    static const OtkLinkFilter ONLY_SPEED = { true, false, ID_SPEED, OTK_CAN_SFF_MASK };
+    const OtkLinkFilter ONLY_SPEED = { true, false, ID_SPEED, OTK_CAN_SFF_MASK };
     for (int fault = 0; fault < (int)OTK_LINK_FAULT_COUNT; fault++) {
         otk_link_set_filter(&speed_link, (OtkLinkFault)fault, &ONLY_SPEED);
     }
