@@ -6,13 +6,16 @@ machine:
   engines:
     - address: {value: 0x00, provenance: Choice}
       engine: {value: six, provenance: Choice}
+      level2: {value: six, provenance: Choice}
     - address: {value: 0x01, provenance: Choice, note: The second engine.}
       engine: {value: vee, provenance: Choice}
+      level2: {value: vee, provenance: Choice, note: "vee has no level2 section, so NULL."}
   periods_ms: {value: [10, 20, 500], provenance: Choice}
   band:
     lo: {value: 675.5, provenance: Choice}
     hi: {value: 824.25, provenance: Choice}
   spare: {value: six, provenance: Choice}
+  standby: {value: null, provenance: Choice}
 fidelity:
   - {signal: crank, direction: to_dut, transport: rotary, max_rate_hz: 2400, resolution_ns: 100, jitter_ns: 1000, logic_v: 3.3, provenance: Choice}
   - {signal: inj1, direction: from_dut, transport: capture, latency_ns: 22000000, logic_v: 5, provenance: Measured, note: A capture.}

@@ -436,6 +436,148 @@ class TestC(Base):
         self.assertIn("extern const TMachine MACHINE_SINGLE;", h)
 
 
+OPT_SCHEMA = SCHEMA.replace("""      fidelity:
+        fidelity: {source: test 1}
+""", """      fidelity:
+        optional: true
+        fidelity: {source: test 1}
+      level2:
+        optional: true
+        c: {type: TL2, name: "L2_{NAME}"}
+        fields:
+          width_us: {type: real, min: 0}
+""").replace("""          engine: {type: ref, kind: engine, section: plant}
+""", """          engine: {type: ref, kind: engine, section: plant}
+          l2: {type: ref, kind: engine, section: level2, optional: true}
+          strict_l2: {type: ref, kind: engine, section: level2}
+""")
+OPT_MACHINE = MACHINE.replace("""  engine: {value: six, provenance: Choice}
+""", """  engine: {value: six, provenance: Choice}
+  l2: {value: six, provenance: Choice}
+  strict_l2: {value: six, provenance: Choice}
+""")
+OPT_ENGINE = ENGINE + "level2:\n  width_us: {value: 1600, provenance: Choice}\n"
+
+
+class TestOptional(Base):
+    def test_c_name_with_digits_before_name(self):
+        schema, profiles = self.load(engine=OPT_ENGINE, machine=OPT_MACHINE, schema=OPT_SCHEMA)
+        self.assertEqual(schema.kinds["engine"]["level2"].c_ident("six"), "L2_SIX")
+
+    def test_optional_section_left_out(self):
+        engine = ENGINE[:ENGINE.index("fidelity:")]  # neither fidelity nor level2
+        machine = OPT_MACHINE.replace("  strict_l2: {value: six, provenance: Choice}\n", "")
+        schema = OPT_SCHEMA.replace("          strict_l2: {type: ref, kind: engine, section: level2}\n", "")
+        s, profiles = self.load(engine=engine, machine=machine, schema=schema)
+        self.assertNotIn("level2", profiles["six"].sections)
+        out = os.path.join(self.dir, "gen")
+        paths = [self.write("six.yml", engine), self.write("single.yml", machine)]
+        sp = self.write("schema.yml", schema)
+        self.assertEqual(op.main(["c", "--schema", sp, "--out", out] + paths), 0)
+        with open(out + ".c") as fp:
+            c = fp.read()
+        self.assertIn(".l2 = NULL,", c)
+        self.assertNotIn("L2_SIX", c)
+        with self.assertRaises(op.ProfileError) as cm:
+            op.fidelity_text(s, profiles["six"])
+        self.assertIn("leaves out its optional section 'fidelity'", cm.exception.message)
+
+    def test_required_section_still_required(self):
+        engine = OPT_ENGINE[:OPT_ENGINE.index("plant:")] + OPT_ENGINE[OPT_ENGINE.index("fidelity:"):]
+        self.fails("missing key 'plant'", engine=engine, machine=OPT_MACHINE, schema=OPT_SCHEMA)
+
+    def test_a_ref_that_is_not_optional_needs_the_section(self):
+        engine = ENGINE  # no level2
+        self.fails("'six' has no section 'level2', and this ref is not optional", file="single.yml",
+                   key="wiring.strict_l2.value", engine=engine, machine=OPT_MACHINE, schema=OPT_SCHEMA)
+
+    def test_optional_ref_to_the_section(self):
+        s = self.write("schema.yml", OPT_SCHEMA)
+        paths = [self.write("six.yml", OPT_ENGINE), self.write("single.yml", OPT_MACHINE)]
+        out = os.path.join(self.dir, "gen")
+        self.assertEqual(op.main(["c", "--schema", s, "--out", out] + paths), 0)
+        with open(out + ".c") as fp:
+            c = fp.read()
+        self.assertIn(".l2 = &L2_SIX,", c)
+        self.assertIn("const TL2 L2_SIX = {", c)
+
+    def test_optional_ref_left_empty(self):
+        machine = OPT_MACHINE.replace("  l2: {value: six,", "  l2: {value: null,")
+        _, profiles = self.load(engine=OPT_ENGINE, machine=machine, schema=OPT_SCHEMA)
+        self.assertIsNone(profiles["single"].sections["wiring"]["l2"].value)
+
+    def test_a_ref_that_is_not_optional_cannot_be_empty(self):
+        machine = OPT_MACHINE.replace("  strict_l2: {value: six,", "  strict_l2: {value: null,")
+        self.fails("expected a string, found nothing", file="single.yml", engine=OPT_ENGINE, machine=machine,
+                   schema=OPT_SCHEMA)
+
+    def test_optional_only_on_refs(self):
+        self.fails("not a key of a 'real' field", file="schema.yml",
+                   schema=SCHEMA.replace("{type: real, unit: kg·m², min: 0, max: 100}",
+                                         "{type: real, optional: true}"))
+
+    def test_doc_marker_on_a_section_left_out(self):
+        schema, profiles = self.load(engine=ENGINE[:ENGINE.index("fidelity:")], machine=None,
+                                     schema=OPT_SCHEMA.replace("""          l2: {type: ref, kind: engine, section: level2, optional: true}
+          strict_l2: {type: ref, kind: engine, section: level2}
+""", ""))
+        path = self.write("parameters.md", "<!-- profile:six.level2 -->\n<!-- /profile -->\n")
+        with self.assertRaises(op.ProfileError) as cm:
+            op.render_doc(schema, profiles, path)
+        self.assertIn("leaves out its optional section 'level2'", cm.exception.message)
+
+
+POINTS = """  torque:
+    points:
+      - {x: 600, y: 950, provenance: Choice}
+      - {x: 1000, y: 1280, provenance: Choice}
+      - {x: 2100, y: 1090, provenance: Estimate, note: Constant power.}
+"""
+
+
+def engine_points(points=POINTS):
+    return engine_with("  torque: {value: [[600, 950], [1000, 1280]], provenance: Estimate}\n", points)
+
+
+class TestCurvePoints(Base):
+    def test_loads(self):
+        _, profiles = self.load(engine=engine_points())
+        t = profiles["six"].sections["plant"]["torque"]
+        self.assertEqual(t.value, [(600.0, 950.0), (1000.0, 1280.0), (2100.0, 1090.0)])
+        self.assertEqual(t.points, [("Choice", None), ("Choice", None), ("Estimate", "Constant power.")])
+
+    def test_missing_provenance_on_a_point(self):
+        self.fails("missing key 'provenance'", line=16, key="plant.torque.points.2",
+                   engine=engine_points(POINTS.replace(", provenance: Estimate", "")))
+
+    def test_unknown_provenance_on_a_point(self):
+        self.fails("unknown provenance 'Guess'", line=14, key="plant.torque.points.0.provenance",
+                   engine=engine_points(POINTS.replace("y: 950, provenance: Choice", "y: 950, provenance: Guess")))
+
+    def test_points_still_increase(self):
+        self.fails("increase strictly", line=15, key="plant.torque.points.1.x",
+                   engine=engine_points(POINTS.replace("x: 1000", "x: 600")))
+
+    def test_points_and_value_do_not_mix(self):
+        self.fails("unknown key", engine=engine_points(POINTS + "    provenance: Choice\n"))
+
+    def test_c_is_the_same_as_with_one_provenance(self):
+        s = self.write("schema.yml", SCHEMA)
+        one = engine_with("  torque: {value: [[600, 950], [1000, 1280]], provenance: Estimate}\n",
+                          "  torque: {value: [[600, 950], [1000, 1280], [2100, 1090]], provenance: Estimate}\n")
+        a, b = os.path.join(self.dir, "a"), os.path.join(self.dir, "b")
+        self.assertEqual(op.main(["c", "--schema", s, "--out", a, self.write("six.yml", one)]), 0)
+        self.assertEqual(op.main(["c", "--schema", s, "--out", b, self.write("six.yml", engine_points())]), 0)
+        with open(a + ".c") as fa, open(b + ".c") as fb:
+            self.assertEqual(fa.read().replace('"a.h"', '"x.h"'), fb.read().replace('"b.h"', '"x.h"'))
+
+    def test_doc_rows_grouped_by_provenance(self):
+        schema, profiles = self.load(engine=engine_points(), machine=None)
+        rows = op.doc_table(schema, profiles["six"], "plant")
+        self.assertIn("| `torque` (rpm → Nm) | 600 → 950, 1000 → 1280 | Choice |  |", rows)
+        self.assertIn("| `torque` (rpm → Nm) | 2100 → 1090 | Estimate | Constant power. |", rows)
+
+
 DOC = """\
 # Parameters
 

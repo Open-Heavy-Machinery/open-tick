@@ -279,7 +279,7 @@ class Field:
         d = need_map(spec, ctx, required=("type",),
                      optional=("unit", "min", "max", "c", "format", "values", "x", "y", "members",
                                "min_points", "kind", "section", "item", "c_type", "count_member",
-                               "min_len", "max_len", "fields", "doc"))
+                               "min_len", "max_len", "fields", "doc", "optional"))
         self.type = need_str(d["type"], ctx.at("type"))
         if self.type not in FIELD_TYPES:
             raise ctx.at("type").err(d["type"], f"unknown type '{self.type}' (known: {', '.join(FIELD_TYPES)})")
@@ -291,7 +291,7 @@ class Field:
             "string": {"c", "doc"},
             "enum": {"values", "c", "doc"},
             "curve": {"x", "y", "members", "min_points", "c", "doc"},
-            "ref": {"kind", "section", "c", "doc"},
+            "ref": {"kind", "section", "optional", "c", "doc"},
             "list": {"item", "c_type", "count_member", "min_len", "max_len", "c", "doc"},
             "record": {"fields", "c", "doc"},
         }[self.type] | {"type"}
@@ -343,6 +343,8 @@ class Field:
                     raise ctx.err(spec, f"a ref needs '{k}'")
             self.ref_kind = need_str(d["kind"], ctx.at("kind"), IDENT, "a kind name")
             self.ref_section = need_str(d["section"], ctx.at("section"), IDENT, "a section name")
+            # optional: the value may be null, or name a profile without that (optional) section: NULL in C
+            self.optional = need_bool(d["optional"], ctx.at("optional")) if "optional" in d else False
         if self.type == "list":
             for k in ("item", "c_type", "count_member"):
                 if k not in d:
@@ -396,8 +398,10 @@ def parse_fields(node, ctx, kinds_seen):
 class Section:
     def __init__(self, name, spec, ctx, kinds_seen):
         self.name = name
-        d = need_map(spec, ctx, optional=("title", "c", "fields", "fidelity"))
+        d = need_map(spec, ctx, optional=("title", "c", "fields", "fidelity", "optional"))
         self.title = need_str(d["title"], ctx.at("title")) if "title" in d else None
+        # optional: a profile may leave the section out; no struct is generated for it then
+        self.optional = need_bool(d["optional"], ctx.at("optional")) if "optional" in d else False
         self.fidelity = None
         if "fidelity" in d:
             for k in ("c", "fields"):
@@ -414,7 +418,7 @@ class Section:
                 raise ctx.err(spec, f"a section needs '{k}' (or 'fidelity')")
         c = need_map(d["c"], ctx.at("c"), required=("type", "name"))
         self.c_type = need_str(c["type"], ctx.at("c").at("type"), C_IDENT, "a C type name")
-        self.c_name = need_str(c["name"], ctx.at("c").at("name"), r"[A-Za-z_]*(\{NAME\})?[A-Za-z0-9_]*",
+        self.c_name = need_str(c["name"], ctx.at("c").at("name"), r"([A-Za-z_][A-Za-z0-9_]*)?(\{NAME\})?[A-Za-z0-9_]*",
                                "a C name pattern with at most one {NAME}")
         if "{NAME}" not in self.c_name:
             raise ctx.at("c").at("name").err(c["name"], "the C name needs {NAME}, the profile's name in upper case")
@@ -502,10 +506,11 @@ def _walk_fields(fields):
 class Value:
     """A checked leaf of a profile: its value, provenance and note."""
 
-    __slots__ = ("value", "provenance", "note", "line")
+    __slots__ = ("value", "provenance", "note", "line", "points")
 
     def __init__(self, value, provenance, note, line):
         self.value, self.provenance, self.note, self.line = value, provenance, note, line
+        self.points = None  # a curve's points' (provenance, note), when each point carries its own
 
 
 class Profile:
@@ -527,10 +532,13 @@ class Profile:
             raise ctx.at("name").err(d["name"], f"the name is the file's name without .yml ('{stem}')")
         self.description = need_str(d["description"], ctx.at("description")) if "description" in d else None
         sections = schema.kinds[self.kind]
-        need_map(root, ctx, required=meta + tuple(sections), optional=("description",))
-        self.sections = {}
+        need_map(root, ctx, required=meta + tuple(n for n, sec in sections.items() if not sec.optional),
+                 optional=("description",) + tuple(n for n, sec in sections.items() if sec.optional))
+        self.sections = {}  # only the sections present: an optional one may be absent
         self.schema = schema
         for sname, sec in sections.items():
+            if sname not in d:
+                continue
             sctx = ctx.at(sname)
             if sec.fidelity is not None:
                 self.sections[sname] = self._fidelity(d[sname], sctx)
@@ -573,6 +581,8 @@ class Profile:
             if v not in f.values:
                 raise ctx.err(node, f"'{v}' is not one of {', '.join(f.values)}")
         elif f.type == "ref":
+            if v is None and getattr(f, "optional", False):
+                return None
             v = need_str(node, ctx, IDENT, "a profile name")
         if f.type in ("real", "int", "uint"):
             if f.min is not None and v < f.min:
@@ -589,6 +599,8 @@ class Profile:
             items = need_list(node, ctx)
             self._check_len(f, items, node, ctx)
             return [self._field(f.item, n, ctx.at(i)) for i, n in enumerate(items)]
+        if f.type == "curve" and isinstance(node.value, dict) and "points" in node.value:
+            return self._curve_points(f, node, ctx)
         raw, label, note = self._leaf(node, ctx)
         vctx = ctx.at("value")
         if f.type == "curve":
@@ -616,6 +628,42 @@ class Profile:
             self._check_len(f, items, raw, vctx)
             return Value([self._scalar(f.item, n, vctx.at(i)) for i, n in enumerate(items)], label, note, raw.line)
         return Value(self._scalar(f, raw, vctx), label, note, raw.line)
+
+    # A curve whose points carry their own provenance:
+    # {points: [{x: ..., y: ..., provenance: Label, note: "..."}, ...]}
+    def _curve_points(self, f, node, ctx):
+        d = need_map(node, ctx, required=("points",))
+        pctx = ctx.at("points")
+        pts = need_list(d["points"], pctx)
+        if len(pts) < f.min_points:
+            raise pctx.err(d["points"], f"a curve here has at least {f.min_points} points")
+        out, meta = [], []
+        for i, pn in enumerate(pts):
+            ictx = pctx.at(i)
+            pd = need_map(pn, ictx, required=("x", "y", "provenance"), optional=("note",))
+            x = float(need_number(pd["x"], ictx.at("x")))
+            y = float(need_number(pd["y"], ictx.at("y")))
+            for val, ax, which in ((x, f.x, "x"), (y, f.y, "y")):
+                if ax["min"] is not None and val < ax["min"]:
+                    raise ictx.at(which).err(pd[which], f"{_num(val)} is below the minimum, {_num(ax['min'])}")
+                if ax["max"] is not None and val > ax["max"]:
+                    raise ictx.at(which).err(pd[which], f"{_num(val)} is above the maximum, {_num(ax['max'])}")
+            if out and x <= out[-1][0]:
+                raise ictx.at("x").err(pd["x"], "a curve's x values increase strictly")
+            label = need_str(pd["provenance"], ictx.at("provenance"))
+            if label not in self.schema.provenance:
+                raise ictx.at("provenance").err(pd["provenance"],
+                                                f"unknown provenance '{label}' (known: {', '.join(self.schema.provenance)})")
+            note = None
+            if "note" in pd:
+                note = need_str(pd["note"], ictx.at("note")).strip()
+                if "\n" in note:
+                    raise ictx.at("note").err(pd["note"], "a note is one line (fold it with >-)")
+            out.append((x, y))
+            meta.append((label, note))
+        v = Value(out, None, None, node.line)
+        v.points = meta
+        return v
 
     @staticmethod
     def _check_len(f, items, node, ctx):
@@ -683,7 +731,7 @@ def load_all(schema_path, profile_paths):
     # every ref points at a loaded profile of the right kind
     for prof in profiles.values():
         for sname, sec in schema.kinds[prof.kind].items():
-            if sec.fidelity is None:
+            if sec.fidelity is None and sname in prof.sections:
                 _check_refs(sec.fields, prof.sections[sname], profiles, Ctx(prof.path, sname))
     return schema, profiles
 
@@ -692,11 +740,16 @@ def _check_refs(fields, values, profiles, ctx):
     for f in fields:
         v = values[f.name]
         if f.type == "ref":
+            if v.value is None:
+                continue  # an optional ref left empty
             target = profiles.get(v.value)
             if target is None:
                 raise ctx.at(f.name).at("value").err(v.line, f"no profile named '{v.value}' was given")
             if target.kind != f.ref_kind:
                 raise ctx.at(f.name).at("value").err(v.line, f"'{v.value}' is a {target.kind}, not a {f.ref_kind}")
+            if f.ref_section not in target.sections and not f.optional:
+                raise ctx.at(f.name).at("value").err(
+                    v.line, f"'{v.value}' has no section '{f.ref_section}', and this ref is not optional")
         elif f.type == "record":
             _check_refs(f.fields, v, profiles, ctx.at(f.name))
         elif f.type == "list" and f.item.type == "record":
@@ -707,6 +760,8 @@ def _check_refs(fields, values, profiles, ctx):
                 target = profiles.get(name)
                 if target is None or target.kind != f.item.ref_kind:
                     raise ctx.at(f.name).at("value").err(v.line, f"no {f.item.ref_kind} profile named '{name}' was given")
+                if f.item.ref_section not in target.sections:
+                    raise ctx.at(f.name).at("value").err(v.line, f"'{name}' has no section '{f.item.ref_section}'")
 
 
 # ---- C -------------------------------------------------------------------------------
@@ -749,6 +804,8 @@ def c_scalar(f, v, schema, profiles):
     if f.type == "enum":
         return f.values[v]
     if f.type == "ref":
+        if v is None or f.ref_section not in profiles[v].sections:
+            return "NULL"  # an optional ref: left empty, or the profile has no such section
         target = profiles[v]
         return "&" + schema.kinds[target.kind][f.ref_section].c_ident(target.name)
     raise AssertionError(f.type)
@@ -806,7 +863,7 @@ def emit_c(schema, profiles, out_base):
     for name in sorted(profiles):
         prof = profiles[name]
         for sname, sec in schema.kinds[prof.kind].items():
-            if sec.fidelity is not None:
+            if sec.fidelity is not None or sname not in prof.sections:
                 continue
             ident = sec.c_ident(prof.name)
             decls.append(f"extern const {sec.c_type} {ident};")
@@ -856,6 +913,8 @@ def fidelity_text(schema, prof):
     sec = next((s for s in schema.kinds[prof.kind].values() if s.fidelity is not None), None)
     if sec is None:
         raise ProfileError(prof.path, 0, None, f"a {prof.kind} has no fidelity section in {schema.path}")
+    if sec.name not in prof.sections:
+        raise ProfileError(prof.path, 0, None, f"'{prof.name}' leaves out its optional section '{sec.name}'")
     lines = [f"# otk-fidelity 1; side=machine; source={sec.fidelity['source']}",
              "signal,direction,transport," + ",".join(FIDELITY_COLUMNS)]
     for r in prof.sections[sec.name]:
@@ -897,6 +956,8 @@ def _doc_value(f, v):
         return "true" if v else "false"
     if f.type == "string":
         return '"' + v + '"'
+    if f.type == "ref" and v is None:
+        return "none"
     if f.type in ("enum", "ref"):
         return f"`{v}`"
     raise AssertionError(f.type)
@@ -917,6 +978,18 @@ def _doc_rows(fields, values, prefix):
         if f.type == "curve":
             axes = f" ({f.x['unit'] or '·'} → {f.y['unit'] or '·'})" if (f.x["unit"] or f.y["unit"]) else ""
             name = f"`{key}`{axes}"
+            if v.points is not None:
+                # one row per run of consecutive points with the same provenance and note
+                runs = []
+                for (x, y), (label, note) in zip(v.value, v.points):
+                    if runs and runs[-1][0] == (label, note):
+                        runs[-1][1].append((x, y))
+                    else:
+                        runs.append(((label, note), [(x, y)]))
+                for (label, note), pts in runs:
+                    text = ", ".join(f"{_doc_num(x)} → {_doc_num(y)}" for x, y in pts)
+                    rows.append(f"| {_md(name)} | {_md(text)} | {label} | {_md(note or '')} |")
+                continue
             text = ", ".join(f"{_doc_num(x)} → {_doc_num(y)}" for x, y in v.value)
         elif f.type == "list":
             name = f"`{key}`"
@@ -979,6 +1052,8 @@ def render_doc(schema, profiles, doc_path):
             raise ProfileError(doc_path, i + 1, None, f"no profile named '{name}' was given")
         if sname not in schema.kinds[prof.kind]:
             raise ProfileError(doc_path, i + 1, None, f"a {prof.kind} has no section '{sname}'")
+        if sname not in prof.sections:
+            raise ProfileError(doc_path, i + 1, None, f"'{name}' leaves out its optional section '{sname}'")
         j = i + 1
         while j < len(lines) and lines[j].strip() != _MARK_CLOSE:
             if _MARK_OPEN.match(lines[j].strip()):

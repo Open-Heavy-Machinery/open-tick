@@ -2,6 +2,16 @@
 
 All notable changes to open-tick. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/), with the pre-1.0 rule that any minor release may change the API.
 
+## [Unreleased]
+
+### Added
+
+- **Profiles: optional sections, optional refs and per-point provenance in curves** ([docs/profile-format.md](docs/profile-format.md), still `otk-profile 1`: a beta.1 compiler refuses the new keys, it does not read them differently). A section marked `optional: true` may be left out of a profile, and then no struct is generated for it. A ref marked `optional: true` is `NULL` when its value is `null`, or when the profile it names leaves that section out. A curve may list its points with a provenance each (`points: [{x, y, provenance, note}]`); the C is the same, and the document's table gets one row per run of points with the same provenance. open-crank v0.5 needs them: the `d936la6` torque curve mixes Inherited and Estimate points, and the `d9508a7` engine has no Level 2 section.
+
+### Fixed
+
+- **A C name pattern with a digit before `{NAME}`** (`L2_{NAME}`) was refused.
+
 ## [0.5.0-beta.1] (2026-12-03): profiles, before open-crank's
 
 A pre-release. v0.5's exit criterion 2 is met (a profile with a missing provenance fails the build, and so does each of the strict loader's cases). Criterion 1 is open-crank's v0.5 work: its machine and engine as profiles, which needs to pin the profile compiler in a tag. This is that tag. v0.5.0 follows when criterion 1 is met.

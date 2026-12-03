@@ -2,7 +2,9 @@
 /**
  * @file test_profile_c.c
  * @brief The profile compiler's C, compiled: every field type of
- *        tests/profile/schema.yml, from tests/profile/{six,vee,pair}.yml.
+ *        tests/profile/schema.yml, from tests/profile/{six,vee,pair}.yml:
+ *        a curve whose points carry their own provenance, an optional
+ *        section (vee leaves it out) and optional refs (NULL).
  *        Doubles are compared bit for bit with the literal a person would
  *        write: the compiler must print them so they parse to the same bits.
  */
@@ -46,6 +48,10 @@ static void test_machine(void) {
     CHECK(m->periods_ms[0] == 10U && m->periods_ms[1] == 20U && m->periods_ms[2] == 500U);
     CHECK(same_bits(m->band.lo, 675.5) && same_bits(m->band.hi, 824.25));
     CHECK(m->spare == &TP_ENGINE_SIX);
+    /* optional refs: to a section the engine has, to one it leaves out, and left empty */
+    CHECK(m->engines[0].level2 == &TP_LEVEL2_SIX && same_bits(TP_LEVEL2_SIX.width_us, 1600.0));
+    CHECK(m->engines[1].level2 == NULL);
+    CHECK(m->standby == NULL);
 }
 
 int main(void) {

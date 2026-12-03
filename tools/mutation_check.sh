@@ -375,6 +375,12 @@ mutate "profile: doubles printed to 15 digits" $PROFILE \
     "    r = repr(float(x))" "    r = '%.15g' % float(x)"
 mutate "profile: the document check passes when a table differs" $PROFILE \
     "            elif old != new:" "            elif False:"
+mutate "profile: a ref that is not optional takes a profile without its section" $PROFILE \
+    "            if f.ref_section not in target.sections and not f.optional:" "            if False:"
+mutate "profile: a curve point's unknown provenance is accepted" $PROFILE \
+    "            if label not in self.schema.provenance:
+                raise ictx.at" "            if False:
+                raise ictx.at"
 mutate "flywheel: the profile's inertia ignored" $FLYWHEEL \
     "/ PLANT->inertia_kgm2;" "/ 0.0021;"
 mutate "flywheel: the TARGET period not taken from the profile" $FLYWHEEL \

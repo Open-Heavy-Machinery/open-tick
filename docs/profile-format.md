@@ -97,7 +97,7 @@ kinds:                             # the kinds of profile
 ```
 
 - **`provenance`:** labels start with a capital letter. A profile's value carries exactly one of them.
-- **`kinds`:** each kind lists its sections. A **struct section** becomes one `const` struct per profile: `c.type` is the C type, and `c.name` the variable's name, where `{NAME}` is the profile's name in upper case (`PLANT_FLYWHEEL`). A **fidelity section** (`fidelity: {source: …}`) has rows instead of fields and becomes the fidelity file; a kind has at most one.
+- **`kinds`:** each kind lists its sections. A **struct section** becomes one `const` struct per profile: `c.type` is the C type, and `c.name` the variable's name, where `{NAME}` is the profile's name in upper case (`PLANT_FLYWHEEL`). A **fidelity section** (`fidelity: {source: …}`) has rows instead of fields and becomes the fidelity file; a kind has at most one. A section marked **`optional: true`** may be left out of a profile: then no struct is generated for it (open-crank: an engine with no Level 2 numbers).
 - **Fields** are generated in the schema's order, as designated initialisers (`.inertia_kgm2 = 0.002,`). `c:` renames the C member when it differs from the field's name.
 
 ### Field types
@@ -111,11 +111,13 @@ kinds:                             # the kinds of profile
 | `string` | a string, no control characters | a C string literal | |
 | `enum` | one of the labels | the label's C identifier | `values: {label: C_IDENTIFIER, …}` |
 | `curve` | `[[x, y], …]`, x strictly increasing | two `static const double` arrays and `{ .x = …, .y = …, .n = N }` | `x`/`y: {unit, min, max}`, `members: {x, y, n}` (the C member names), `min_points` (default 2) |
-| `ref` | the name of another profile of `kind` | `&` that profile's `section` struct | `kind`, `section` |
+| `ref` | the name of another profile of `kind` | `&` that profile's `section` struct | `kind`, `section`, `optional` |
 | `list` | a list of `item`s | a `static const <c_type>` array, and its length in `count_member` | `item` (a field type: not a list or a curve), `c_type`, `count_member`, `min_len` (default 1), `max_len` |
 | `record` | a mapping of its `fields` | a nested initialiser | `fields` |
 
 Every type also takes `doc` (for people) and `c` (the C member name).
+
+**An optional ref** (`optional: true`) is `NULL` in C when its value is `null`, or when the profile it names leaves out the (optional) section it points to; the C reading it checks for `NULL`. A ref that is not optional to a profile without that section is an error, and so is `null`.
 
 ## A profile
 
@@ -134,7 +136,8 @@ plant:                             # one key per section of the kind, no more
 
 - **Every value carries a provenance.** A leaf is a mapping of `value`, `provenance` and an optional one-line `note` (fold a long one with `>-`). A bare value has no provenance and is an error; so are a missing `provenance` and a label the schema does not define.
 - **A `record`** is a mapping of its fields, each a leaf; **a `list` of records** is a list of such mappings. Their leaves carry their own provenance.
-- **A `curve` or a `list` of scalars** is one leaf: its whole `value` has one provenance.
+- **A `list` of scalars** is one leaf: its whole `value` has one provenance. **A `curve`** is either one leaf (`value: [[x, y], …]`, one provenance for every point) or a list of points that each carry their own: `points: [{x: …, y: …, provenance: …, note: …}, …]`. The two give the same C.
+- **An optional section** may be left out; every other section is required.
 - **A fidelity section** is a list of rows. Each row has `signal`, `direction` (`to_dut`, `from_dut`), `transport` (`rotary`, `capture`, `analog`, `level`), `provenance`, an optional `note`, and any of `max_rate_hz`, `resolution_ns`, `latency_ns`, `jitter_ns` (whole numbers) and `logic_v` (volts, at most three decimals). A column left out is empty in the file: no requirement. Signals are unique.
 
 ## What is generated
@@ -159,7 +162,7 @@ speed_analog,to_dut,analog,,,,,
 <!-- /profile -->
 ```
 
-`doc --write` replaces what lies between them with the generated table; `doc --check` fails, naming the first line that differs, while they differ. A struct section's table has the columns Parameter, Value (with its unit), Provenance and Notes; a record's fields are named `band.lo`, a list item's `engines[0].address`, and a curve is shown as `600 → 950, 1000 → 1280`. A fidelity section's table has one column per fidelity column, then Provenance and Notes. Text outside the markers is the document's own. A marker naming a profile not given, or a section its kind lacks, is an error.
+`doc --write` replaces what lies between them with the generated table; `doc --check` fails, naming the first line that differs, while they differ. A struct section's table has the columns Parameter, Value (with its unit), Provenance and Notes; a record's fields are named `band.lo`, a list item's `engines[0].address`, and a curve is shown as `600 → 950, 1000 → 1280`, one row per run of consecutive points with the same provenance and note. An optional ref left empty shows `none`. A fidelity section's table has one column per fidelity column, then Provenance and Notes. Text outside the markers is the document's own. A marker naming a profile not given, a section its kind lacks, or an optional section the profile leaves out, is an error.
 
 ## Why
 
