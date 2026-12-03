@@ -2,6 +2,14 @@
 
 All notable changes to open-tick. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/), with the pre-1.0 rule that any minor release may change the API.
 
+## [0.5.0] (2026-12-03): profiles
+
+v0.5 is done: machines are described by YAML profiles compiled to C at build time, with the provenance of every value checked ([docs/profile-format.md](docs/profile-format.md)). Both exit criteria are met. Criterion 1 is met in [open-crank](https://github.com/Open-Heavy-Machinery/open-crank) v0.5:
+- its single-engine machine and its `d936la6` engine are profiles, with every trace, report, verdict file and frame log byte-identical to the hand-written version ([open-crank#57](https://github.com/Open-Heavy-Machinery/open-crank/pull/57));
+- the two-engine machines `twin`, `mixed` and the conflict variants exist only as profiles, and two runs of each give the same trace and frame log byte for byte ([open-crank#59](https://github.com/Open-Heavy-Machinery/open-crank/pull/59), [#60](https://github.com/Open-Heavy-Machinery/open-crank/pull/60)).
+
+The code is that of `0.5.0-beta.2`: only the version changes.
+
 ## [0.5.0-beta.2] (2026-12-03): profiles with optional sections and per-point provenance
 
 A second pre-release for open-crank v0.5, which needs what it adds below before its machines can be profiles. v0.5's exit criterion 1 is still open-crank's.
