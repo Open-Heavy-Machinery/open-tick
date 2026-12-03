@@ -23,6 +23,11 @@ kinds:
           enabled: {type: bool}
           label: {type: string}
           mode: {type: enum, values: {idle: TP_MODE_IDLE, run: TP_MODE_RUN}}
+      level2:
+        optional: true
+        c: {type: TpLevel2, name: "TP_LEVEL2_{NAME}"}
+        fields:
+          width_us: {type: real, unit: µs, min: 0}
   machine:
     sections:
       machine:
@@ -39,6 +44,7 @@ kinds:
               fields:
                 address: {type: uint, format: hex, max: 253}
                 engine: {type: ref, kind: engine, section: engine}
+                level2: {type: ref, kind: engine, section: level2, optional: true}
           periods_ms: {type: list, c_type: uint16_t, count_member: n_periods, item: {type: uint, unit: ms, max: 65535}}
           band:
             type: record
@@ -46,5 +52,6 @@ kinds:
               lo: {type: real, unit: rpm}
               hi: {type: real, unit: rpm}
           spare: {type: ref, kind: engine, section: engine}
+          standby: {type: ref, kind: engine, section: engine, optional: true}
       fidelity:
         fidelity: {source: open-tick tests}

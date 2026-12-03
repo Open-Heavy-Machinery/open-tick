@@ -26,8 +26,13 @@ typedef struct {
 } TpEngine;
 
 typedef struct {
+    double width_us;
+} TpLevel2;
+
+typedef struct {
     uint8_t address;
     const TpEngine *engine;
+    const TpLevel2 *level2; /**< NULL when the engine has none */
 } TpInstance;
 
 typedef struct {
@@ -42,6 +47,7 @@ typedef struct {
     size_t n_periods;
     TpBand band;
     const TpEngine *spare;
+    const TpEngine *standby; /**< an optional ref left empty: NULL */
 } TpMachine;
 
 #endif
