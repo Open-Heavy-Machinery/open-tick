@@ -1,6 +1,6 @@
 # open-tick: vision
 
-> **Status: v0.1 (extraction), v0.2 (oracle), v0.2.1 (verdict files), v0.3 (transport faults) and v0.3.1 (frame logs) done; v0.4 (Tang Nano 20K bridge) done (v0.4.0), with open-crank v0.4's ECU in the loop; v0.5 (profiles) in progress (v0.5.0-beta.1).** This document records the decisions taken so far and the reasons for them, so that the code has something to be checked against. The code that exists is described in [ARCHITECTURE.md](ARCHITECTURE.md). Nothing here is a feature until [ROADMAP.md](ROADMAP.md) says it is done.
+> **Status: v0.1 (extraction), v0.2 (oracle), v0.2.1 (verdict files), v0.3 (transport faults) and v0.3.1 (frame logs) done; v0.4 (Tang Nano 20K bridge) done (v0.4.0), with open-crank v0.4's ECU in the loop; v0.5 (profiles) in progress (v0.5.0-beta.2).** This document records the decisions taken so far and the reasons for them, so that the code has something to be checked against. The code that exists is described in [ARCHITECTURE.md](ARCHITECTURE.md). Nothing here is a feature until [ROADMAP.md](ROADMAP.md) says it is done.
 
 ## 1. The idea in one paragraph
 

@@ -15,7 +15,7 @@ Scope is deliberately narrow, as in open-crank. Each milestone is small enough t
 | **v0.3** (done) | Transport faults | open-crank v0.3 |
 | **v0.3.1** (done) | Frame logs: every frame of a run, with logical and bus time | open-rig v0.3 (bus view) |
 | **v0.4** (done, `v0.4.0`) | Tang Nano 20K bridge, hard driver, fidelity contract v1 | open-crank v0.4 |
-| **v0.5** (in progress, `v0.5.0-beta.1`) | Profiles: YAML compiled to C | open-crank v0.5 |
+| **v0.5** (in progress, `v0.5.0-beta.2`) | Profiles: YAML compiled to C | open-crank v0.5 |
 | **Track R** | Renode virtual-time driver (parallel) | open-crank Track R |
 | **When a sibling starts** | open-robots in SIL, Raspberry Pi Pico bridge, register-mapped slaves | open-robots |
 
@@ -153,7 +153,7 @@ Out of scope: a real bus-off, error frames, arbitration and bus load.
 
 **In scope.** A YAML-to-C compiler in open-tick; each application defines its own schema. Parameters, wiring, provenance and fidelity requirements only, never equations.
 
-**Status:** in progress; `v0.5.0-beta.1` (2026-12-03) has criterion 2.
+**Status:** in progress; `v0.5.0-beta.1` (2026-12-03) has criterion 2, and `v0.5.0-beta.2` (the same day) adds optional sections and refs and per-point provenance in curves, which open-crank's machines need.
 - the compiler is built: [`tools/profile/otk_profile.py`](tools/profile/otk_profile.py), its installer (PyYAML pinned by SHA-256, a venv in `~/.cache`) and its CMake functions. The format is a contract, [docs/profile-format.md](docs/profile-format.md): it generates C initialisers, the machine-side fidelity file and the tables of a parameter document, which CI checks against the profiles;
 - `otk-flywheel`'s machine is a profile ([examples/flywheel/profiles/](examples/flywheel/profiles/)), with its traces, frame logs and verdicts byte-identical to the hand-written version, and its fidelity file generated identical to the committed one;
 - open-crank's profiles come next (open-crank v0.5).

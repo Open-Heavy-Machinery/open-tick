@@ -2,7 +2,9 @@
 
 All notable changes to open-tick. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/), with the pre-1.0 rule that any minor release may change the API.
 
-## [Unreleased]
+## [0.5.0-beta.2] (2026-12-03): profiles with optional sections and per-point provenance
+
+A second pre-release for open-crank v0.5, which needs what it adds below before its machines can be profiles. v0.5's exit criterion 1 is still open-crank's.
 
 ### Added
 
