@@ -27,7 +27,7 @@ The compiler runs only for applications that use profiles: open-tick's `core/` s
 tools/profile/install.sh          # a venv in ~/.cache/open-tick/profile, PyYAML pinned by SHA-256; prints its python
 ```
 
-It needs `python3` 3.9 to 3.14 and no sudo; `--check` installs nothing and exits 1 if the venv is missing or was built from another lock. The directory is `$OTK_PROFILE_DIR`, or `${XDG_CACHE_HOME:-~/.cache}/open-tick/profile`.
+It needs `python3` 3.10 to 3.14 and no sudo; `--check` installs nothing and exits 1 if the venv is missing or was built from another lock. The directory is `$OTK_PROFILE_DIR`, or `${XDG_CACHE_HOME:-~/.cache}/open-tick/profile`.
 
 ```sh
 PY=$(tools/profile/install.sh)

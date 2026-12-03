@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12" # the lock has wheels for CPython 3.9 to 3.14
+          python-version: "3.12" # the lock has wheels for CPython 3.10 to 3.14
       - name: The profile compiler's Python (tools/profile/install.sh)
         run: tools/profile/install.sh
       - name: Build and test core and the profile compiler; the host zone is Linux-only and is left out
@@ -138,7 +138,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        python: ["3.9", "3.14"] # the ends of the range the installer accepts
+        python: ["3.10", "3.14"] # the ends of the range the installer accepts
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -235,7 +235,7 @@ jobs:
           iverilog -V 2>&1 | head -1
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12" # the FPGA lock has wheels for CPython 3.10 to 3.13; the profile lock 3.9 to 3.14
+          python-version: "3.12" # the FPGA lock has wheels for CPython 3.10 to 3.13; the profile lock 3.10 to 3.14
       - name: The profile compiler's Python (tools/profile/install.sh)
         run: tools/profile/install.sh
       - name: Build the codec's script generator and judge

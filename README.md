@@ -30,7 +30,7 @@ Applications depend on open-tick, never the other way round, and CI checks it.
 
 ## Building
 
-Any host with a C11 compiler and CMake 3.20 or newer builds the core. The host zone (pacer, drivers, SocketCAN) needs Linux. The tests and the example also need the profile compiler's Python (v0.5, [docs/profile-format.md](docs/profile-format.md)): `tools/profile/install.sh` builds it in `~/.cache` from `python3` 3.9 to 3.14, with PyYAML pinned by SHA-256, without sudo.
+Any host with a C11 compiler and CMake 3.20 or newer builds the core. The host zone (pacer, drivers, SocketCAN) needs Linux. The tests and the example also need the profile compiler's Python (v0.5, [docs/profile-format.md](docs/profile-format.md)): `tools/profile/install.sh` builds it in `~/.cache` from `python3` 3.10 to 3.14, with PyYAML pinned by SHA-256, without sudo.
 
 ```sh
 tools/profile/install.sh

@@ -17,7 +17,7 @@
 # by itself in that directory (tools/profile/OtkProfile.cmake), or takes from
 # -DOTK_PROFILE_PYTHON=<path>.
 #
-# Needs python3 3.9 to 3.14 on PATH: the lock has PyYAML's wheels for those.
+# Needs python3 3.10 to 3.14 on PATH: the lock has PyYAML's wheels for those.
 set -euo pipefail
 
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -52,11 +52,11 @@ elif [[ $check == 1 ]]; then
     echo "  MISSING  venv $VENV, or it was built from another requirements.lock: run tools/profile/install.sh" >&2
     exit 1
 else
-    command -v python3 >/dev/null || { echo "install.sh: python3 is needed (3.9 to 3.14)" >&2; exit 2; }
+    command -v python3 >/dev/null || { echo "install.sh: python3 is needed (3.10 to 3.14)" >&2; exit 2; }
     pyv=$(py_clean python3 -I -c 'import sys; print("%d.%d" % sys.version_info[:2])')
     case $pyv in
-        3.9|3.10|3.11|3.12|3.13|3.14) ;;
-        *) echo "install.sh: python3 is $pyv; the lock has wheels for CPython 3.9 to 3.14 (put one first on PATH)" >&2; exit 2 ;;
+        3.10|3.11|3.12|3.13|3.14) ;;
+        *) echo "install.sh: python3 is $pyv; the lock has wheels for CPython 3.10 to 3.14 (put one first on PATH)" >&2; exit 2 ;;
     esac
     echo "install.sh: creating $VENV from requirements.lock (Python $pyv)" >&2
     mkdir -p "$DIR"

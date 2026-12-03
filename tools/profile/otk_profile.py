@@ -20,7 +20,7 @@ profiles against their schema with a strict loader and generates:
     otk_profile.py check    --schema S P.yml...
 
 Errors name the file, the line and the key, one per line, and exit 1; a usage
-error exits 2. Needs Python 3.9 to 3.14 and PyYAML, installed by
+error exits 2. Needs Python 3.10 to 3.14 and PyYAML, installed by
 tools/profile/install.sh into a venv of its own.
 """
 
