@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(open-tick VERSION 0.5.0 LANGUAGES C)
+project(open-tick VERSION 0.6.0 LANGUAGES C)
 # Pre-release label of this version, empty for a release (the tag is v<version>[-<label>]).
 set(OTK_VERSION_PRERELEASE "")
 
