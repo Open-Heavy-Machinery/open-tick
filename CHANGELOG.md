@@ -2,6 +2,19 @@
 
 All notable changes to open-tick. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/), with the pre-1.0 rule that any minor release may change the API.
 
+## [Unreleased]: v0.6, a lockstep co-simulation link
+
+ROADMAP v0.6, pulled by open-crank v1.1 (MuJoCo's crane from open-crane behind its load port).
+
+### Added
+
+- **The co-simulation protocol, version 1**, [docs/cosim-protocol.md](docs/cosim-protocol.md): a physics engine that this project does not write runs as a peer process, in lockstep with the machine's step, over an `AF_UNIX` `SOCK_SEQPACKET` socketpair. A handshake names the protocol version, the step and the values each way (binary64, bit for bit); then one STEP and one REPLY per step, and a BYE. A mismatched version, step or set of values is refused at the handshake, by the peer and by the bench. Every error has a name (`version`, `step`, `vectors`, `refused`, `timeout`, `peer_exited`, `protocol`, `nonfinite`, `system`); a silent peer fails the run after 500 ms by default, and one that exits fails it at once.
+- **The codec** in `core/`, [`opentick/cosim.h`](core/include/opentick/cosim.h) (ISO C); **the bench's link** in `host/`, [`opentick/host/cosim.h`](host/include/opentick/host/cosim.h): `otk_cosim_spawn()`, `otk_cosim_step()`, `otk_cosim_close()`. The peer starts in a process group of its own, with its end of the link in `OTK_COSIM_FD`.
+- **The reference peer**, [`tools/cosim/otk_cosim.py`](tools/cosim/otk_cosim.py): CPython 3.10 or later, standard library only. As a program it is an echo peer that can misbehave on purpose, for tests and for measuring.
+- **`otk-flywheel --cosim-peer <command>`**, with [`examples/flywheel/cosim_load.py`](examples/flywheel/cosim_load.py): a second flywheel, in Python, behind a fluid coupling, in lockstep with the example. The trace gets `peer_load_nm` and `load_wheel_rpm`; [`cosim.accept.csv`](examples/flywheel/cosim.accept.csv) grades the controller against the peer's load. Without `--cosim-peer`, every output is byte-identical to before.
+- **`otk-cosim-probe`**: the link's round trip, against the reference peer or an echo peer in C. CI measures it on every run (job `cosim`, Python 3.10 and 3.14) and uploads the figures.
+- Tests: `test_cosim` (the codec against [tests/data/cosim/vectors.txt](tests/data/cosim/vectors.txt), shared with the Python peer's tests), `cosim_peer_py`, `test_cosim_link`, the `example_flywheel_cosim_*` tests, and ten mutations in `tools/mutation_check.sh`.
+
 ## [0.5.0] (2026-12-03): profiles
 
 v0.5 is done: machines are described by YAML profiles compiled to C at build time, with the provenance of every value checked ([docs/profile-format.md](docs/profile-format.md)). Both exit criteria are met. Criterion 1 is met in [open-crank](https://github.com/Open-Heavy-Machinery/open-crank) v0.5:

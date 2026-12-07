@@ -71,6 +71,8 @@ jobs:
           ./build/otk-flywheel examples/flywheel/delay.csv --frames delay.frames.csv
           cmp delay.frames.csv examples/flywheel/delay.frames.csv
           ./build/otk-flywheel examples/flywheel/jitter.csv --seed 2 --frames jitter.frames.csv
+          ./build/otk-flywheel examples/flywheel/step.csv --cosim-peer "python3 -I examples/flywheel/cosim_load.py" \
+              --criteria examples/flywheel/cosim.accept.csv
 
   sanitizers:
     name: sanitizers (ASan, UBSan, float-cast-overflow)
@@ -130,6 +132,41 @@ jobs:
       - name: Report that the bridge was not tested
         if: steps.vcan.outputs.available != 'yes'
         run: echo "::warning::vcan is not available on this runner; the SocketCAN bridge and CAN on the bridge's clock were NOT tested"
+
+  cosim:
+    name: co-simulation link, peers on Python ${{ matrix.python }}, and its round trip
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.14"] # the ends of the range the reference peer accepts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: The profile compiler's Python (tools/profile/install.sh)
+        run: tools/profile/install.sh
+      - name: Build, with the peers on this Python
+        run: |
+          cmake -S . -B build -DOTK_WERROR=ON -DCMAKE_BUILD_TYPE=Release -DOTK_COSIM_PYTHON="$(command -v python)"
+          cmake --build build -j --target test_cosim test_cosim_link otk-flywheel otk-cosim-probe
+      - name: The reference peer, the link against it, otk-flywheel in lockstep with a Python flywheel
+        run: ctest --test-dir build -R cosim --output-on-failure
+      - name: The round trip (docs/cosim-protocol.md, "Measured round trip")
+        run: |
+          python -VV | tee cosim-round-trip.txt
+          ./build/otk-cosim-probe --csv rt-python.csv -- python -I tools/cosim/otk_cosim.py --to-peer 16 --to-bench 24 | tee -a cosim-round-trip.txt
+          ./build/otk-cosim-probe --csv rt-c.csv --c-peer | tee -a cosim-round-trip.txt
+          nproc | sed 's/^/CPUs: /' | tee -a cosim-round-trip.txt
+      - name: Upload the round trip
+        uses: actions/upload-artifact@v4
+        with:
+          name: cosim-round-trip-python-${{ matrix.python }}
+          path: |
+            cosim-round-trip.txt
+            rt-python.csv
+            rt-c.csv
 
   profiles:
     name: profile compiler (${{ matrix.os }}, Python ${{ matrix.python }})

@@ -6,6 +6,7 @@
  *     otk-flywheel examples/flywheel/step.csv [--driver free-run|paced] [--trace out.csv] [--quiet]
  *                  [--frames out.frames.csv] [--seed N]
  *                  [--criteria examples/flywheel/step.accept.csv [--verdicts out.verdicts.csv]]
+ *                  [--cosim-peer "python3 -I examples/flywheel/cosim_load.py"]
  *     otk-flywheel examples/flywheel/hard60.csv --driver hard --dev /dev/ttyUSB1 --trace out.csv
  *                  [--H 16] [--can vcan0 [--frames out.frames.csv]] [--budget out.budget.csv]
  *                  [--fidelity examples/flywheel/fidelity.csv --bridge-fidelity gateware/tang_nano_20k/fidelity.csv]
@@ -55,6 +56,18 @@
  * refusal names the signal and the column, exits 5 and leaves the bridge
  * untouched.
  *
+ * --cosim-peer <command> runs the flywheel in lockstep with a peer process
+ * over open-tick's co-simulation link (opentick/host/cosim.h,
+ * docs/cosim-protocol.md); the command is run by /bin/sh. At the start of
+ * every step the machine sends the flywheel's speed (omega_rad_s) and the
+ * peer answers with a torque the flywheel drives (load_nm) and one value for
+ * the trace (load_wheel_rpm); the reference peer is cosim_load.py, a second
+ * flywheel behind a fluid coupling. The trace then has two more columns,
+ * peer_load_nm and load_wheel_rpm. A peer that refuses the handshake, times
+ * out or exits ends the run with the error's name and exit code 6. With the
+ * free-run driver a co-simulated run is deterministic too, as long as the
+ * peer is. Not with --driver hard.
+ *
  * This is an example, not an application: the plant is a first-order sketch
  * and the message set is made up. It exists to show the pieces together:
  * a signal table, a scenario, the player, CAN queues, a link, a trace and a
@@ -72,6 +85,7 @@
 #include <opentick/can.h>
 #include <opentick/fidelity.h>
 #include <opentick/framelog.h>
+#include <opentick/host/cosim.h>
 #include <opentick/host/driver.h>
 #include <opentick/host/hard_loop.h>
 #include <opentick/host/socketcan.h>
@@ -99,6 +113,7 @@ static const FlywheelMachine *const MACHINE = &MACHINE_FLYWHEEL;
 #define EXIT_ABORTED 4
 #define CYCLE_NS 6000000U /* the BL616's forwarding cycle, as the hard loop's guess (§4.1) */
 #define EXIT_FIDELITY 5 /* --fidelity: the machine requires more than the bridge guarantees */
+#define EXIT_COSIM 6    /* --cosim-peer: the co-simulation link failed */
 
 /* ---- Signals the scenario can set ---------------------------------------- */
 
@@ -132,6 +147,8 @@ typedef struct {
     uint64_t duty_ms;   /* when it arrived */
     int duty_seen;
     double duty;        /* applied: zero once the command is stale */
+    double peer_load_nm;   /* --cosim-peer: the peer's torque on the flywheel this step; 0 without a peer */
+    double load_wheel_rpm; /* --cosim-peer: the peer's value for the trace */
 } Machine;
 
 static void machine_apply(void *ctx, OtkSignalId signal, double value) {
@@ -185,7 +202,7 @@ static void machine_step(Machine *m, OtkCanQueue *to_dut) {
     const double no_load_rad_s = PLANT->no_load_rpm * PI / 30.0;
     const double motor_nm = PLANT->stall_torque_nm * (m->duty - m->omega / no_load_rad_s);
     const double friction_nm = (m->omega > 0.0) ? PLANT->friction_nm : 0.0;
-    m->omega += dt * (motor_nm - friction_nm - m->load_nm) / PLANT->inertia_kgm2;
+    m->omega += dt * (motor_nm - friction_nm - m->load_nm - m->peer_load_nm) / PLANT->inertia_kgm2;
     if (m->omega < 0.0) {
         m->omega = 0.0; /* the load brakes; it does not spin the wheel backwards */
     }
@@ -265,15 +282,32 @@ static const OtkTraceColumn COLUMNS[] = {
     { "rpm", OTK_COL_REAL, 2 },      { "duty_pct", OTK_COL_REAL, 1 },   { "dut_state", OTK_COL_TEXT, 0 },
 };
 
-static void trace_row(OtkTrace *t, const Machine *m, const Dut *d) {
+/* With --cosim-peer: the same columns and the peer's two. */
+static const OtkTraceColumn COLUMNS_COSIM[] = {
+    { "t_s", OTK_COL_REAL, 3 },      { "target_rpm", OTK_COL_REAL, 1 }, { "load_nm", OTK_COL_REAL, 3 },
+    { "rpm", OTK_COL_REAL, 2 },      { "duty_pct", OTK_COL_REAL, 1 },   { "dut_state", OTK_COL_TEXT, 0 },
+    { "peer_load_nm", OTK_COL_REAL, 6 }, { "load_wheel_rpm", OTK_COL_REAL, 3 },
+};
+
+static void trace_row(OtkTrace *t, const Machine *m, const Dut *d, bool cosim) {
     otk_trace_real(t, (double)m->t_ms / 1000.0);
     otk_trace_real(t, m->target_rpm);
     otk_trace_real(t, m->load_nm);
     otk_trace_real(t, rpm_of(m));
     otk_trace_real(t, 100.0 * m->duty);
     otk_trace_text(t, DUT_STATE_NAMES[d->state]);
+    if (cosim) {
+        otk_trace_real(t, m->peer_load_nm);
+        otk_trace_real(t, m->load_wheel_rpm);
+    }
     (void)otk_trace_end_row(t);
 }
+
+/* ---- The co-simulated load (--cosim-peer) --------------------------------- */
+
+static const char *const COSIM_TO_PEER[] = { "omega_rad_s" };
+static const char *const COSIM_TO_BENCH[] = { "load_nm", "load_wheel_rpm" };
+static OtkCosimLink g_cosim; /* holds a message buffer: keep it off the stack */
 
 /* ---- Oracle: what the DUT sends, as the machine would see it ------------- */
 
@@ -304,6 +338,7 @@ static void usage(void) {
     fprintf(stderr, "usage: otk-flywheel <scenario.csv> [--driver free-run|paced|hard] [--trace <out.csv>] [--quiet]\n"
                     "                   [--criteria <criteria.csv> [--verdicts <out.csv>]] [--frames <out.csv>]\n"
                     "                   [--seed <n>]   seed of the speed link's jitter (default 1)\n"
+                    "                   [--cosim-peer <command>]   a co-simulated load (docs/cosim-protocol.md)\n"
                     "       hard driver: --dev <tty> [--H <steps>] [--can <if>] [--budget <out.csv>]\n"
                     "                   [--bitstream-md5 <md5>] [--commit <sha>] [--link <name>] [--allow-reused-bridge]\n"
                     "                   [--fidelity <machine.csv> --bridge-fidelity <bridge.csv>]\n");
@@ -558,6 +593,7 @@ int main(int argc, char **argv) {
     const char *dev = NULL, *can_if = NULL, *budget_path = NULL, *bitstream_md5 = NULL, *commit = NULL;
     const char *link_name = "bl616-3mbaud";
     const char *fidelity_path = NULL, *bridge_fidelity_path = NULL;
+    const char *cosim_cmd = NULL;
     unsigned hard_h = OTK_HARD_DEFAULT_H;
     bool allow_reused = false;
     if (MACHINE->step_ms != DUT_PERIOD_MS) {
@@ -583,6 +619,8 @@ int main(int argc, char **argv) {
             fidelity_path = argv[++i];
         } else if (strcmp(argv[i], "--bridge-fidelity") == 0 && i + 1 < argc) {
             bridge_fidelity_path = argv[++i];
+        } else if (strcmp(argv[i], "--cosim-peer") == 0 && i + 1 < argc) {
+            cosim_cmd = argv[++i];
         } else if (strcmp(argv[i], "--allow-reused-bridge") == 0) {
             allow_reused = true;
         } else if (strcmp(argv[i], "--H") == 0 && i + 1 < argc) {
@@ -654,6 +692,10 @@ int main(int argc, char **argv) {
         fprintf(stderr, "otk-flywheel: --dev, --can, --budget and --fidelity belong to --driver hard\n");
         return 2;
     }
+    if (hard && cosim_cmd != NULL) {
+        fprintf(stderr, "otk-flywheel: --cosim-peer runs with the free-run or the paced driver, not --driver hard\n");
+        return 2;
+    }
     if ((fidelity_path == NULL) != (bridge_fidelity_path == NULL)) {
         fprintf(stderr, "otk-flywheel: --fidelity and --bridge-fidelity go together\n");
         return 2;
@@ -686,7 +728,11 @@ int main(int argc, char **argv) {
     OtkTrace trace;
     if (trace_path != NULL) {
         trace_fp = fopen(trace_path, "w");
-        if (trace_fp == NULL || !otk_trace_init(&trace, trace_fp, COLUMNS, sizeof(COLUMNS) / sizeof(COLUMNS[0]))) {
+        const bool ok = trace_fp != NULL &&
+                        (cosim_cmd != NULL
+                             ? otk_trace_init(&trace, trace_fp, COLUMNS_COSIM, sizeof(COLUMNS_COSIM) / sizeof(COLUMNS_COSIM[0]))
+                             : otk_trace_init(&trace, trace_fp, COLUMNS, sizeof(COLUMNS) / sizeof(COLUMNS[0])));
+        if (!ok) {
             perror("otk-flywheel: cannot write trace");
             return 1;
         }
@@ -751,9 +797,18 @@ int main(int argc, char **argv) {
         otk_hard_loop_set(&g_hard, &sp0);
         (void)otk_hard_loop_next(&g_hard);
     }
+    if (cosim_cmd != NULL) {
+        const OtkCosimDecl decl = { (uint64_t)STEP_MS * OTK_NS_PER_MS, 1U, COSIM_TO_PEER, 2U, COSIM_TO_BENCH };
+        char *const peer_argv[] = { (char *)"/bin/sh", (char *)"-c", (char *)cosim_cmd, NULL };
+        if (!otk_cosim_spawn(&g_cosim, peer_argv, &decl, NULL)) {
+            fprintf(stderr, "otk-flywheel: %s\n", otk_cosim_message(&g_cosim));
+            return EXIT_COSIM;
+        }
+    }
     if (!quiet) {
-        printf("otk-flywheel: %s, %s driver, until %.1f s\n", scenario_path, otk_driver_name(kind),
-               otk_ns_to_s(g_scenario.end));
+        printf("otk-flywheel: %s, %s driver, until %.1f s%s%s\n", scenario_path, otk_driver_name(kind),
+               otk_ns_to_s(g_scenario.end), cosim_cmd != NULL ? ", co-simulated with " : "",
+               cosim_cmd != NULL ? cosim_cmd : "");
     }
 
     uint64_t dut_sent_ms = 0U; /* when the DUT sent what is in to_machine */
@@ -773,6 +828,16 @@ int main(int argc, char **argv) {
             otk_oracle_step(&g_oracle, otk_ns_from_ms(m.t_ms));
         }
 
+        if (cosim_cmd != NULL) {
+            /* the peer gets the speed at the start of the step and gives its torque for this step */
+            const double to_peer[1] = { m.omega };
+            double to_bench[2];
+            if (!otk_cosim_step(&g_cosim, to_peer, to_bench)) {
+                break;
+            }
+            m.peer_load_nm = to_bench[0];
+            m.load_wheel_rpm = to_bench[1];
+        }
         machine_step(&m, &to_dut);
 
         otk_link_set_faults(&speed_link, &m.speed_link);
@@ -788,7 +853,7 @@ int main(int argc, char **argv) {
         dut_sent_ms = m.t_ms;
 
         if (trace_fp != NULL) {
-            trace_row(&trace, &m, &d);
+            trace_row(&trace, &m, &d, cosim_cmd != NULL);
         }
         if (!quiet && m.t_ms % 500U == 0U) {
             printf("[%5.2fs] target %6.1f rpm | speed %7.1f rpm | duty %5.1f %% | load %5.2f Nm | DUT %s\n",
@@ -854,6 +919,22 @@ int main(int argc, char **argv) {
         free(g_tx_err);
     }
 
+    int cosim_rc = 0;
+    if (cosim_cmd != NULL) {
+        const bool failed = otk_cosim_error(&g_cosim) != OTK_COSIM_OK;
+        const unsigned long long exchanged = (unsigned long long)g_cosim.k;
+        const int peer_status = otk_cosim_close(&g_cosim);
+        if (failed) {
+            fprintf(stderr, "otk-flywheel: %s\n", otk_cosim_message(&g_cosim));
+            cosim_rc = EXIT_COSIM;
+        } else if (peer_status != 0) {
+            fprintf(stderr, "otk-flywheel: co-simulation peer_exited: the peer ended with status %d after BYE\n",
+                    peer_status);
+            cosim_rc = EXIT_COSIM;
+        } else if (!quiet) {
+            printf("otk-flywheel: co-simulation: %llu steps exchanged, the peer exited cleanly\n", exchanged);
+        }
+    }
     printf("otk-flywheel: done at %.2f s, %llu steps, %.1f rpm, DUT %s", (double)m.t_ms / 1000.0,
            (unsigned long long)driver.steps, rpm_of(&m), DUT_STATE_NAMES[d.state]);
     if (kind == OTK_DRIVER_PACED) {
@@ -862,6 +943,15 @@ int main(int argc, char **argv) {
     }
     printf("\n");
 
+    if (cosim_rc != 0) {
+        if (trace_fp != NULL) {
+            (void)fclose(trace_fp);
+        }
+        if (g_frames_fp != NULL) {
+            (void)fclose(g_frames_fp);
+        }
+        return cosim_rc; /* the run stopped early: no verdicts */
+    }
     if (trace_fp != NULL) {
         const int trace_ok = otk_trace_ok(&trace);
         if (!trace_ok) {

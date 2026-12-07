@@ -28,6 +28,7 @@ otk_test(test_link opentick_core)
 otk_test(test_framelog opentick_core)
 otk_test(test_bridge opentick_core)
 otk_test(test_fidelity opentick_core)
+otk_test(test_cosim opentick_core)
 
 add_test(NAME test_signals COMMAND test_signals)
 add_test(NAME test_scenario COMMAND test_scenario ${CMAKE_CURRENT_SOURCE_DIR}/data ${CMAKE_CURRENT_BINARY_DIR})
@@ -40,6 +41,7 @@ add_test(NAME test_link COMMAND test_link)
 add_test(NAME test_framelog COMMAND test_framelog)
 add_test(NAME test_bridge COMMAND test_bridge)
 add_test(NAME test_fidelity COMMAND test_fidelity)
+add_test(NAME test_cosim COMMAND test_cosim ${CMAKE_CURRENT_SOURCE_DIR}/data/cosim/vectors.txt)
 
 if(OTK_HAS_HOST)
     otk_test(test_driver opentick_host)
@@ -102,3 +104,18 @@ otk_profile_fidelity(NAME test_profile_fidelity SCHEMA ${CMAKE_CURRENT_SOURCE_DI
 add_test(NAME profile_fidelity
          COMMAND ${CMAKE_COMMAND} -E compare_files ${CMAKE_CURRENT_SOURCE_DIR}/profile/pair.fidelity.csv
                  ${CMAKE_CURRENT_BINARY_DIR}/profile/pair.fidelity.csv)
+
+# The co-simulation link (docs/cosim-protocol.md) against real peer processes:
+# the reference peer's own tests (tools/cosim/tests), and the C link against
+# it, misbehaving on purpose (refusals, a silent peer, a peer that exits).
+# The peer needs only Python's standard library, CPython 3.10 or later; by
+# default the profile compiler's Python runs it. Linux only: AF_UNIX
+# SOCK_SEQPACKET.
+if(OTK_HAS_HOST)
+    set(OTK_COSIM_PYTHON ${OTK_PROFILE_PYTHON} CACHE FILEPATH
+        "CPython 3.10 or later that runs the co-simulation peers in the tests (standard library only)")
+    add_test(NAME cosim_peer_py
+             COMMAND ${OTK_COSIM_PYTHON} -I -B -m unittest discover -s ${PROJECT_SOURCE_DIR}/tools/cosim/tests)
+    otk_test(test_cosim_link opentick_host)
+    add_test(NAME test_cosim_link COMMAND test_cosim_link ${OTK_COSIM_PYTHON} ${PROJECT_SOURCE_DIR}/tools/cosim/otk_cosim.py)
+endif()

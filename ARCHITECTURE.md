@@ -270,6 +270,20 @@ A profile describes a machine by its parameters, wiring, provenance and fidelity
 
 **Why the traces stay byte-identical.** Doubles are printed with Python's `repr`, the shortest decimal that parses back to the same bits, and the equations do not move: `otk-flywheel`'s traces, frame logs and verdicts are the same after its machine moved to a profile.
 
+### 3.18 Co-simulation (`cosim.h`, `host/cosim.h`, `tools/cosim/`) *(v0.6)*
+
+A physics engine that this project does not write runs as a peer process, in lockstep with the machine's step. The protocol is [docs/cosim-protocol.md](docs/cosim-protocol.md): a handshake that names the values each way, then one STEP and one REPLY per step, and a BYE.
+
+**Why the codec is in `core/` and the transport in `host/`.** The bytes of a message are the contract, and ISO C can produce them on any host, so the codec ([`cosim.h`](core/include/opentick/cosim.h)) is built and tested on macOS too. Starting a process and waiting on a socket with a timeout need an OS: [`host/cosim.h`](host/include/opentick/host/cosim.h), Linux.
+
+**Why a socketpair and a child process.** `AF_UNIX` `SOCK_SEQPACKET` keeps message boundaries and costs a few microseconds a round trip; when the peer's process ends, its end closes and the bench knows at once. The bench starts the peer, so it can kill it, with any children, when it stops answering: the peer runs in a process group of its own.
+
+**Why the bench owns time and the peer reads no clock.** One owner of time keeps free-running runs deterministic and lets the same peer run paced or free: the driver (§3.7) decides, as for any other machine.
+
+**Why the bench checks the ACCEPT too.** A peer that accepts without checking would otherwise run with values in the wrong order. The ACCEPT must equal the HELLO byte for byte, so either side's check is enough to refuse a mismatch before the first step.
+
+**Why a Python reference peer, standard library only.** The first peers are Python programs around a physics engine's bindings (MuJoCo). A peer that needs only the standard library adds nothing to install; [`tools/cosim/otk_cosim.py`](tools/cosim/otk_cosim.py) is copied or put on the path by the application.
+
 ## 4. Consuming open-tick
 
 open-tick builds as a subproject, through `add_subdirectory` (a submodule or a sibling checkout) or `FetchContent`. As a subproject it builds only its libraries. Tests and examples are off unless the parent turns them on (`OTK_BUILD_TESTS`, `OTK_BUILD_EXAMPLES`).
@@ -290,7 +304,8 @@ open-crank consumes it as a git submodule in `external/open-tick`; what that cha
 - **`test_scenario` keeps open-crank's parser cases**, adapted to tables and nanoseconds, so the extracted parser accepts and rejects what the original did.
 - **Wall-clock tests check only bounds that hold on a loaded machine.** A paced loop can never finish early; there is no upper bound to make them flaky.
 - **`test_socketcan` needs a CAN interface** and reports itself skipped, not passed, without one. CI sets up `vcan0` with a CAN FD MTU when the runner allows it, and warns when it cannot.
-- **`otk-flywheel` runs as a test.** Two free-running runs must produce identical traces (determinism), and a paced run must complete. With `delay.csv`, the oracle must pass the controller (`example_flywheel_delay_accept`), and two runs must give identical traces.
+- **`otk-flywheel` runs as a test.** Two free-running runs must produce identical traces (determinism), and a paced run must complete. Co-simulated with `cosim_load.py` (v0.6), two runs give identical traces, the controller passes [`cosim.accept.csv`](examples/flywheel/cosim.accept.csv) and fails it without the peer, and a peer that refuses, goes silent or exits ends the run with the error's name and exit code 6.
+- **`test_cosim`** checks the co-simulation codec against [tests/data/cosim/vectors.txt](tests/data/cosim/vectors.txt), the bytes the Python peer's tests check too, and every answer the handshake can get; **`test_cosim_link`** runs the C link against the reference peer made to misbehave: each mismatch refused, a silent peer failed within 1 s, a peer that exits failed at once. With `delay.csv`, the oracle must pass the controller (`example_flywheel_delay_accept`), and two runs must give identical traces.
 - **`test_link`** covers each fault, its filter, delivery order, overflow, the scenario signals, the determinism of the PRNG for a given seed, and what `push_ex` / `pop_ex` report.
 - **`test_framelog`** checks the exact text, every refused row, a write → read round trip of a link in memory (delay exact, each loss, corruption, order) and determinism. `example_flywheel_frames` compares `otk-flywheel --frames` with [examples/flywheel/delay.frames.csv](examples/flywheel/delay.frames.csv) byte for byte. `test_socketcan` checks kernel timestamps and own frames on `vcan`.
 - **`test_bridge`** checks the bridge codec against the specification:

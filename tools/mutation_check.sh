@@ -400,6 +400,34 @@ else
     echo "note      hard loop CAN mutations skipped: no CAN interface"
 fi
 
+# The co-simulation link (docs/cosim-protocol.md): the codec, the bench's
+# transport, the reference peer and otk-flywheel's use of it.
+COSIM=core/src/cosim.c
+HCOSIM=host/src/cosim.c
+PEER=tools/cosim/otk_cosim.py
+mutate "cosim: an ACCEPT with other names taken as a match" $COSIM \
+    "if (len != hello_len || memcmp(msg + 16, hello + 16, len - 16U) != 0) {" "if (len != hello_len) {"
+mutate "cosim: a REPLY for another step accepted" $COSIM \
+    "len != OTK_COSIM_HEADER_BYTES + 8U + 8U * n || get_u64(msg + 8) != k) {" "len != OTK_COSIM_HEADER_BYTES + 8U + 8U * n) {"
+mutate "cosim: a value that is not finite accepted from the peer" $COSIM \
+    "        if (!isfinite(out[i])) {
+            return OTK_COSIM_E_NONFINITE;" "        if (false) {
+            return OTK_COSIM_E_NONFINITE;"
+mutate "cosim: integers big-endian" $COSIM \
+    "p[i] = (uint8_t)((v >> (8U * i)) & 0xFFU);" "p[i] = (uint8_t)((v >> (8U * (7U - i))) & 0xFFU);"
+mutate "cosim: a REFUSE's reason ignored" $COSIM \
+    "switch (get_u16(msg + 8)) {" "switch (0) {"
+mutate "cosim link: a timeout reported as the peer exiting" $HCOSIM \
+    "fail(l, OTK_COSIM_E_TIMEOUT," "fail(l, OTK_COSIM_E_PEER_EXITED,"
+mutate "cosim link: a step waits as long as the handshake" $HCOSIM \
+    "receive(l, l->timeouts.step_timeout_ms, \"REPLY\")" "receive(l, l->timeouts.handshake_timeout_ms, \"REPLY\")"
+mutate "cosim peer: the HELLO's step not compared" $PEER \
+    "    if m_step != t_step:" "    if False:"
+mutate "cosim peer: a STEP for another step accepted" $PEER \
+    "    if got_k != k:" "    if False:"
+mutate "flywheel: the co-simulated load not applied" $FLYWHEEL \
+    "- m->load_nm - m->peer_load_nm)" "- m->load_nm)"
+
 echo
 if (( shard_n > 1 )); then
     echo "shard $shard_i/$shard_n: $killed mutations killed, $problems problems (of $index mutations in all)"
