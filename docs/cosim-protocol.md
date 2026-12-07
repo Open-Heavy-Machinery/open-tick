@@ -137,12 +137,13 @@ otk-cosim-probe --c-peer                                                        
 
 | Where | Peer | p50 | p90 | p99 | max |
 |---|---|---|---|---|---|
-| CI, `ubuntu-latest` (run *(to be filled from the PR's CI)*) | Python | | | | |
-| CI, `ubuntu-latest` | C | | | | |
+| CI, `ubuntu-latest`, 4 CPUs, Python 3.10.22 ([run 47821266261](https://github.com/Open-Heavy-Machinery/open-tick/actions/runs/47821266261), 2026-12-07) | Python | 25.4 µs | 30.3 µs | 40.5 µs | 1301 µs |
+| The same, Python 3.14.10 | Python | 24.6 µs | 28.0 µs | 40.7 µs | 407 µs |
+| The same, both jobs | C | 18.9–19.0 µs | 19.6–21.4 µs | 28.0–30.3 µs | 144–1028 µs |
 | The maintainer's laptop (`david-asus`, 2026-12-07), three runs | Python | 9.5–9.9 µs | 10.3–17.8 µs | 19.0–26.0 µs | 219–356 µs |
 | The same | C | 5.5 µs | 10.0 µs | 17.0 µs | 301 µs |
 
-The design measured 4.5 µs at p50 between two Python processes over the same kind of socket, with no protocol: no header, no check of the step or of the values. The reference peer's codec costs about 1.7 µs of each exchange, and the bench's `poll()` before each receive a little more. Against MuJoCo's crane, about 420 µs per 10 ms step on the same laptop, the link is about 2 % of a step.
+The design measured 4.5 µs at p50 between two Python processes over the same kind of socket, with no protocol: no header, no check of the step or of the values. The reference peer's codec costs about 1.7 µs of each exchange, and the bench's `poll()` before each receive a little more. Against MuJoCo's crane, about 420 µs per 10 ms step on the same laptop, the link is about 2 % of a step. CI's runners are virtual machines, where switching between two processes costs more: the floor with a C peer is about 19 µs there, and the Python peer adds about 6 µs. Every CI run uploads its figures (artifacts `cosim-round-trip-python-*`, with every exchange in nanoseconds).
 
 ## What version 1 does not do
 
