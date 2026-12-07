@@ -16,6 +16,7 @@ Scope is deliberately narrow, as in open-crank. Each milestone is small enough t
 | **v0.3.1** (done) | Frame logs: every frame of a run, with logical and bus time | open-rig v0.3 (bus view) |
 | **v0.4** (done, `v0.4.0`) | Tang Nano 20K bridge, hard driver, fidelity contract v1 | open-crank v0.4 |
 | **v0.5** (done, `v0.5.0`) | Profiles: YAML compiled to C | open-crank v0.5 |
+| **v0.6** | Lockstep co-simulation link: an external physics engine as a peer *(planned)* | open-crank v1.1 |
 | **Track R** | Renode virtual-time driver (parallel) | open-crank Track R |
 | **When a sibling starts** | open-robots in SIL, Raspberry Pi Pico bridge, register-mapped slaves | open-robots |
 
@@ -165,6 +166,29 @@ Out of scope: a real bus-off, error frames, arbitration and bus load.
 
 ---
 
+## v0.6: Lockstep co-simulation link *(planned)*
+
+**Goal.** A physics engine that this project does not write runs as a peer process, in lockstep with the core's step, deterministic.
+
+**Pulled by** open-crank v1.1 (the external load: MuJoCo's crane behind its load port, from [open-crane](https://github.com/Open-Heavy-Machinery/open-crane)). Designed on 2026-12-07; not started.
+
+**In scope.**
+- A generic link over a local socket (`AF_UNIX`, `SOCK_SEQPACKET`), with its protocol written in `docs/cosim-protocol.md`: a handshake (protocol version, the step in ms, the named vectors each way), then one fixed request and one fixed reply per step. The core owns time: the peer advances exactly one step per exchange and reads no clock.
+- A timeout, or a peer that exits, fails the run with a named error.
+- A Python reference peer, standard library only, which applications use for their own peers.
+- Measured on one host before designing it: a round trip of 4.5 µs at p50 and 9.1 µs at p99 between two processes, against 420 µs for 10 ms of MuJoCo's crane.
+
+**Out of scope.** Gazebo and other engines (backlog); the peer's physics; any network transport; real time (a paced run uses the pacer, as today).
+
+**Exit criteria**
+
+- [ ] 1. The protocol document and codec tests; a mismatched version or set of vectors is refused at the handshake.
+- [ ] 2. A second, non-crane peer, a flywheel load in Python, runs in lockstep with `otk-flywheel` in CI, and two runs are byte-identical: the link is generic.
+- [ ] 3. A timeout and a peer that exits each fail the run with a named error within 1 s (tests).
+- [ ] 4. The round trip is measured in CI and documented.
+
+---
+
 ## Track R: Renode virtual-time driver (parallel)
 
 **Pulled by** open-crank Track R.
@@ -182,6 +206,7 @@ Each open-crank milestone, and what it pulls from open-tick:
 - **v0.3** → open-tick v0.3 (transport faults).
 - **v0.4** → open-tick v0.4 (Tang Nano 20K bridge).
 - **v0.5** → open-tick v0.5 (profiles).
+- **v1.1** → open-tick v0.6 (lockstep co-simulation link).
 - **Track R** → open-tick Track R (Renode virtual-time driver).
 
 ## When a sibling starts
@@ -220,7 +245,7 @@ I²C and SPI devices answered by the bridge from a register map that the core up
 ## Backlog (not scheduled)
 
 - FMU import for plants too complex to write by hand.
-- Bridges to external simulators (MuJoCo, Gazebo) for plants such as humanoids.
+- Bridges to external simulators other than MuJoCo's lockstep peer (v0.6), such as Gazebo, for plants such as humanoids.
 - More message transports when an application needs them: RS-485, LIN, CANopen, EtherCAT.
 - Python bindings for scripting scenarios.
 - A trace viewer, before any dashboard.
