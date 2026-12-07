@@ -2,9 +2,9 @@
 
 All notable changes to open-tick. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/), with the pre-1.0 rule that any minor release may change the API.
 
-## [Unreleased]: v0.6, a lockstep co-simulation link
+## [0.6.0] (2026-12-07): a lockstep co-simulation link
 
-ROADMAP v0.6, pulled by open-crank v1.1 (MuJoCo's crane from open-crane behind its load port).
+v0.6 is done: all four exit criteria are met ([#37](https://github.com/Open-Heavy-Machinery/open-tick/pull/37)). Pulled by open-crank v1.1 *(planned)*, which will put MuJoCo's crane from open-crane behind its load port.
 
 ### Added
 
