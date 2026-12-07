@@ -1,0 +1,10 @@
+# The co-simulation protocol's messages as bytes (docs/cosim-protocol.md, "Examples").
+# Both codecs must produce exactly these: tests/test_cosim.c and tools/cosim/tests/test_otk_cosim.py.
+# The declaration: a 10 ms step; to the peer omega_rad_s; to the bench load_nm, load_wheel_rpm.
+# step: k = 3, omega_rad_s = 157.07963267948966. reply: k = 3, 0.1 and 1500.0. bye: 500 steps.
+hello 4f544b43010100008096980000000000010002000b6f6d6567615f7261645f73076c6f61645f6e6d0e6c6f61645f776865656c5f72706d
+accept 4f544b43010200008096980000000000010002000b6f6d6567615f7261645f73076c6f61645f6e6d0e6c6f61645f776865656c5f72706d
+refuse_vectors 4f544b43010300000300116e6f206c6f61645f776865656c5f72706d
+step 4f544b430104000003000000000000003b43d5598ca26340
+reply 4f544b430105000003000000000000009a9999999999b93f0000000000709740
+bye 4f544b4301060000f401000000000000

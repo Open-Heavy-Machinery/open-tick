@@ -16,7 +16,7 @@ Scope is deliberately narrow, as in open-crank. Each milestone is small enough t
 | **v0.3.1** (done) | Frame logs: every frame of a run, with logical and bus time | open-rig v0.3 (bus view) |
 | **v0.4** (done, `v0.4.0`) | Tang Nano 20K bridge, hard driver, fidelity contract v1 | open-crank v0.4 |
 | **v0.5** (done, `v0.5.0`) | Profiles: YAML compiled to C | open-crank v0.5 |
-| **v0.6** | Lockstep co-simulation link: an external physics engine as a peer *(planned)* | open-crank v1.1 |
+| **v0.6** | Lockstep co-simulation link: an external physics engine as a peer (built, not released) | open-crank v1.1 |
 | **Track R** | Renode virtual-time driver (parallel) | open-crank Track R |
 | **When a sibling starts** | open-robots in SIL, Raspberry Pi Pico bridge, register-mapped slaves | open-robots |
 
@@ -170,10 +170,12 @@ Out of scope: a real bus-off, error frames, arbitration and bus load.
 
 **Goal.** A physics engine that this project does not write runs as a peer process, in lockstep with the core's step, deterministic.
 
-**Pulled by** open-crank v1.1 (the external load: MuJoCo's crane behind its load port, from [open-crane](https://github.com/Open-Heavy-Machinery/open-crane)). Designed on 2026-12-07; not started.
+**Pulled by** open-crank v1.1 (the external load: MuJoCo's crane behind its load port, from [open-crane](https://github.com/Open-Heavy-Machinery/open-crane)). Designed on 2026-12-07.
+
+**Status: built, not released** (2026-12-07, [#37](https://github.com/Open-Heavy-Machinery/open-tick/pull/37)). All four exit criteria are met; the evidence is beside each.
 
 **In scope.**
-- A generic link over a local socket (`AF_UNIX`, `SOCK_SEQPACKET`), with its protocol written in `docs/cosim-protocol.md`: a handshake (protocol version, the step in ms, the named vectors each way), then one fixed request and one fixed reply per step. The core owns time: the peer advances exactly one step per exchange and reads no clock.
+- A generic link over a local socket (`AF_UNIX`, `SOCK_SEQPACKET`), with its protocol written in `docs/cosim-protocol.md`: a handshake (protocol version, the step, the named vectors each way), then one fixed request and one fixed reply per step. The step crosses in nanoseconds, as in open-tick's other formats (`step_ns`), so a step shorter than 1 ms can be declared too. The core owns time: the peer advances exactly one step per exchange and reads no clock.
 - A timeout, or a peer that exits, fails the run with a named error.
 - A Python reference peer, standard library only, which applications use for their own peers.
 - Measured on one host before designing it: a round trip of 4.5 µs at p50 and 9.1 µs at p99 between two processes, against 420 µs for 10 ms of MuJoCo's crane.
@@ -182,10 +184,10 @@ Out of scope: a real bus-off, error frames, arbitration and bus load.
 
 **Exit criteria**
 
-- [ ] 1. The protocol document and codec tests; a mismatched version or set of vectors is refused at the handshake.
-- [ ] 2. A second, non-crane peer, a flywheel load in Python, runs in lockstep with `otk-flywheel` in CI, and two runs are byte-identical: the link is generic.
-- [ ] 3. A timeout and a peer that exits each fail the run with a named error within 1 s (tests).
-- [ ] 4. The round trip is measured in CI and documented.
+- [x] 1. The protocol document and codec tests; a mismatched version or set of vectors is refused at the handshake. *[docs/cosim-protocol.md](docs/cosim-protocol.md); `test_cosim` checks the codec against [tests/data/cosim/vectors.txt](tests/data/cosim/vectors.txt), which the Python peer's tests read too; `test_cosim_link` refuses a mismatched version, step, count, name and order by the peer, and step, count and order by the bench against a peer that accepts anything; `example_flywheel_cosim_refused` in `otk-flywheel` ([run 47821266261](https://github.com/Open-Heavy-Machinery/open-tick/actions/runs/47821266261)).*
+- [x] 2. A second, non-crane peer, a flywheel load in Python, runs in lockstep with `otk-flywheel` in CI, and two runs are byte-identical: the link is generic. *[examples/flywheel/cosim_load.py](examples/flywheel/cosim_load.py), a second flywheel behind a fluid coupling: `example_flywheel_cosim_deterministic` (two runs, the same trace byte for byte), `example_flywheel_cosim_accept` (the controller passes [cosim.accept.csv](examples/flywheel/cosim.accept.csv)) and `_accept_needs_the_peer` (the same criteria fail without the peer), on gcc and clang, Debug and Release, with sanitizers, and with the peer on Python 3.10 and 3.14 ([run 47821266261](https://github.com/Open-Heavy-Machinery/open-tick/actions/runs/47821266261)).*
+- [x] 3. A timeout and a peer that exits each fail the run with a named error within 1 s (tests). *`test_cosim_link` times each: `timeout` 500 ms after the STEP by default (501 ms measured), `peer_exited` at once (1.4 ms); in `otk-flywheel`, `example_flywheel_cosim_timeout` and `_peer_exits`, exit code 6 ([run 47821266261](https://github.com/Open-Heavy-Machinery/open-tick/actions/runs/47821266261)).*
+- [x] 4. The round trip is measured in CI and documented. *The `cosim` job runs `otk-cosim-probe` on every run and uploads its figures; [docs/cosim-protocol.md](docs/cosim-protocol.md), "Measured round trip": with 16 values to the peer and 24 back, p50 24.6–25.4 µs with the Python peer and about 19 µs with a C peer on CI's runners; 9.5–9.9 µs and 5.5 µs on the maintainer's laptop.*
 
 ---
 

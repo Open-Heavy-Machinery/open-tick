@@ -46,6 +46,7 @@ add_library(opentick_core STATIC
     core/src/framelog.c
     core/src/bridge.c
     core/src/fidelity.c
+    core/src/cosim.c
 )
 add_library(opentick::core ALIAS opentick_core)
 target_include_directories(opentick_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/core/include)
@@ -61,6 +62,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         host/src/socketcan.c
         host/src/hard.c
         host/src/hard_loop.c
+        host/src/cosim.c
     )
     add_library(opentick::host ALIAS opentick_host)
     target_include_directories(opentick_host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/host/include)
@@ -72,6 +74,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(otk-hard-probe PRIVATE opentick_host)
     target_compile_options(otk-hard-probe PRIVATE ${OTK_WARNINGS})
     otk_c11(otk-hard-probe)
+    # The co-simulation link's round trip (host/probe/cosim_probe.c, docs/cosim-protocol.md).
+    add_executable(otk-cosim-probe host/probe/cosim_probe.c)
+    target_link_libraries(otk-cosim-probe PRIVATE opentick_host)
+    target_compile_options(otk-cosim-probe PRIVATE ${OTK_WARNINGS})
+    otk_c11(otk-cosim-probe)
+    set_target_properties(otk-cosim-probe PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
     set(OTK_HAS_HOST ON)
 else()
     set(OTK_HAS_HOST OFF)

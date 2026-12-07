@@ -4,7 +4,7 @@
 
 Part of [Open Heavy Machinery](https://open-heavy-machinery.github.io) ([open-tick's page](https://open-heavy-machinery.github.io/open-tick/)): open tools to practise and develop embedded control for machines you cannot keep at home, starting with heavy machinery.
 
-**Status: pre-alpha. v0.5.0 is done: profiles, machines described by YAML files compiled to C at build time, with the provenance of every value checked ([docs/profile-format.md](docs/profile-format.md)); open-crank v0.5's machines, one engine or two, are profiles. v0.4.0 is done: the Tang Nano 20K bridge. A simulation can now drive a microcontroller's pins with microsecond timing (a 60−2 crank wheel and a cam from the plant's angle) and capture what it sends back (injector pulses), with the bridge's oscillator pacing the run, a budget of every run's timing, and a fidelity contract that refuses a run the bridge cannot hold. [open-crank](https://github.com/Open-Heavy-Machinery/open-crank) v0.4.0 runs its Level 2 on it: an engine ECU on a NUCLEO-G431KB, in a closed loop with the simulated engine. Before that: v0.3 (transport faults) and v0.3.1 (frame logs).** The machine-independent parts of [open-crank](https://github.com/Open-Heavy-Machinery/open-crank) live here as a library, and open-crank runs on it as a git submodule, with traces byte-identical to before the move (v0.1). Since v0.2 the acceptance oracle lives here too: open-crank's acceptance suite grades on it with verdicts identical to before the move, and so does the flywheel example ([docs/open-crank-integration.md](docs/open-crank-integration.md)). Since v0.3, links put transport faults (lost, delayed, jittered or corrupted frames, bus-off) between a sender and a receiver, driven by the scenario ([docs/link-faults.md](docs/link-faults.md)); open-crank's fault scenarios run on them. Anything marked *(planned)* does not exist yet. The decisions are in [VISION.md](VISION.md), the code in [ARCHITECTURE.md](ARCHITECTURE.md), the plan in [ROADMAP.md](ROADMAP.md).
+**Status: pre-alpha. v0.6, a lockstep co-simulation link, is built and not yet released: a physics engine this project does not write runs as a peer process, in lockstep with the machine's step, over a local socket, with a Python reference peer ([docs/cosim-protocol.md](docs/cosim-protocol.md)); open-crank v1.1 will put MuJoCo's crane behind it *(planned)*. v0.5.0 is done: profiles, machines described by YAML files compiled to C at build time, with the provenance of every value checked ([docs/profile-format.md](docs/profile-format.md)); open-crank v0.5's machines, one engine or two, are profiles. v0.4.0 is done: the Tang Nano 20K bridge. A simulation can now drive a microcontroller's pins with microsecond timing (a 60−2 crank wheel and a cam from the plant's angle) and capture what it sends back (injector pulses), with the bridge's oscillator pacing the run, a budget of every run's timing, and a fidelity contract that refuses a run the bridge cannot hold. [open-crank](https://github.com/Open-Heavy-Machinery/open-crank) v0.4.0 runs its Level 2 on it: an engine ECU on a NUCLEO-G431KB, in a closed loop with the simulated engine. Before that: v0.3 (transport faults) and v0.3.1 (frame logs).** The machine-independent parts of [open-crank](https://github.com/Open-Heavy-Machinery/open-crank) live here as a library, and open-crank runs on it as a git submodule, with traces byte-identical to before the move (v0.1). Since v0.2 the acceptance oracle lives here too: open-crank's acceptance suite grades on it with verdicts identical to before the move, and so does the flywheel example ([docs/open-crank-integration.md](docs/open-crank-integration.md)). Since v0.3, links put transport faults (lost, delayed, jittered or corrupted frames, bus-off) between a sender and a receiver, driven by the scenario ([docs/link-faults.md](docs/link-faults.md)); open-crank's fault scenarios run on them. Anything marked *(planned)* does not exist yet. The decisions are in [VISION.md](VISION.md), the code in [ARCHITECTURE.md](ARCHITECTURE.md), the plan in [ROADMAP.md](ROADMAP.md).
 
 ## What it is
 
@@ -53,6 +53,8 @@ ctest --test-dir build --output-on-failure
 ./build/otk-flywheel examples/flywheel/delay.csv --criteria examples/flywheel/delay.accept.csv  # SPEED delayed 300 ms (v0.3)
 ./build/otk-flywheel examples/flywheel/delay.csv --frames delay.frames.csv                      # every frame, two times (v0.3.1)
 ./build/otk-flywheel examples/flywheel/jitter.csv --seed 2 --frames jitter.frames.csv         # SPEED jittered 0 to 30 ms; the seed picks the draws
+./build/otk-flywheel examples/flywheel/step.csv --cosim-peer "python3 -I examples/flywheel/cosim_load.py" \
+    --criteria examples/flywheel/cosim.accept.csv                                             # a second flywheel in Python, in lockstep (v0.6)
 ```
 
 ### On the pins, with a Tang Nano 20K (v0.4)
@@ -84,12 +86,12 @@ As a subproject, open-tick builds only its libraries. See [ARCHITECTURE.md](ARCH
 ```text
 open-tick/
 ├── README.md  VISION.md  ARCHITECTURE.md  ROADMAP.md  CHANGELOG.md  LICENSE
-├── core/        ISO C11 only: timebase, signals, scenario, player, CAN, trace
-├── host/        Linux: pacer, drivers, SocketCAN bridge
+├── core/        ISO C11 only: timebase, signals, scenario, player, CAN, trace, the co-simulation codec
+├── host/        Linux: pacer, drivers, SocketCAN bridge, the co-simulation link
 ├── examples/    otk-flywheel
 ├── tests/       unit tests and their data
-├── tools/       dependency and mutation checks; the profile compiler (tools/profile/)
-└── docs/        trace, criteria, verdict, frame log and profile formats; link faults; open-crank integration
+├── tools/       dependency and mutation checks; the profile compiler (tools/profile/); the reference co-simulation peer (tools/cosim/)
+└── docs/        trace, criteria, verdict, frame log and profile formats; the co-simulation protocol; link faults; open-crank integration
 ```
 
 ## Checks

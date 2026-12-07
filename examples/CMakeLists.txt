@@ -114,3 +114,48 @@ if(OTK_BUILD_TESTS)
              COMMAND otk-flywheel ${FLYWHEEL_JITTER} --quiet --seed -1)
     set_tests_properties(example_flywheel_seed_rejects_bad PROPERTIES WILL_FAIL TRUE)
 endif()
+
+# Co-simulation (docs/cosim-protocol.md; ROADMAP v0.6, criterion 2): the
+# flywheel in lockstep with a peer process, cosim_load.py, a second flywheel
+# in Python. Two runs give the same trace byte for byte; the controller is
+# graded against the peer's load (cosim.accept.csv), which the run without
+# the peer fails; a peer that refuses, goes silent or exits ends the run with
+# the error's name. Linux only, as the link is.
+if(OTK_BUILD_TESTS)
+    set(OTK_COSIM_PYTHON ${OTK_PROFILE_PYTHON} CACHE FILEPATH
+        "CPython 3.10 or later that runs the co-simulation peers in the tests (standard library only)")
+    set(FLYWHEEL_PEER "${OTK_COSIM_PYTHON} -I ${CMAKE_CURRENT_SOURCE_DIR}/flywheel/cosim_load.py")
+    set(ECHO_PEER "${OTK_COSIM_PYTHON} -I ${PROJECT_SOURCE_DIR}/tools/cosim/otk_cosim.py --to-peer omega_rad_s --to-bench load_nm,load_wheel_rpm")
+    foreach(run a b)
+        add_test(NAME example_flywheel_cosim_run_${run}
+                 COMMAND otk-flywheel ${FLYWHEEL_SCENARIO} --quiet --cosim-peer ${FLYWHEEL_PEER}
+                         --trace ${FLYWHEEL_OUT}/flywheel_cosim_${run}.csv)
+        set_tests_properties(example_flywheel_cosim_run_${run} PROPERTIES FIXTURES_SETUP flywheel_cosim_traces)
+    endforeach()
+    add_test(NAME example_flywheel_cosim_deterministic
+             COMMAND ${CMAKE_COMMAND} -E compare_files ${FLYWHEEL_OUT}/flywheel_cosim_a.csv ${FLYWHEEL_OUT}/flywheel_cosim_b.csv)
+    set_tests_properties(example_flywheel_cosim_deterministic PROPERTIES FIXTURES_REQUIRED flywheel_cosim_traces)
+
+    set(COSIM_ACCEPT ${CMAKE_CURRENT_SOURCE_DIR}/flywheel/cosim.accept.csv)
+    add_test(NAME example_flywheel_cosim_accept
+             COMMAND otk-flywheel ${FLYWHEEL_SCENARIO} --quiet --cosim-peer ${FLYWHEEL_PEER} --criteria ${COSIM_ACCEPT})
+    add_test(NAME example_flywheel_cosim_accept_needs_the_peer
+             COMMAND otk-flywheel ${FLYWHEEL_SCENARIO} --quiet --criteria ${COSIM_ACCEPT})
+    set_tests_properties(example_flywheel_cosim_accept_needs_the_peer PROPERTIES WILL_FAIL TRUE)
+
+    # Each failure ends the run with its name (exit code 6).
+    add_test(NAME example_flywheel_cosim_refused
+             COMMAND otk-flywheel ${FLYWHEEL_SCENARIO} --quiet --cosim-peer "${ECHO_PEER},extra")
+    set_tests_properties(example_flywheel_cosim_refused PROPERTIES PASS_REGULAR_EXPRESSION "co-simulation vectors:")
+    add_test(NAME example_flywheel_cosim_timeout
+             COMMAND otk-flywheel ${FLYWHEEL_SCENARIO} --quiet --cosim-peer "${ECHO_PEER} --hang-at 100")
+    set_tests_properties(example_flywheel_cosim_timeout PROPERTIES PASS_REGULAR_EXPRESSION "co-simulation timeout:.*step 100")
+    add_test(NAME example_flywheel_cosim_peer_exits
+             COMMAND otk-flywheel ${FLYWHEEL_SCENARIO} --quiet --cosim-peer "${ECHO_PEER} --exit-at 100")
+    set_tests_properties(example_flywheel_cosim_peer_exits PROPERTIES PASS_REGULAR_EXPRESSION "co-simulation peer_exited:.*step 100")
+    foreach(t refused timeout peer_exits)
+        add_test(NAME example_flywheel_cosim_${t}_code
+                 COMMAND ${CMAKE_COMMAND} -DCMD=$<TARGET_FILE:otk-flywheel> -DSCENARIO=${FLYWHEEL_SCENARIO}
+                         -DPEER=${ECHO_PEER} -DCASE=${t} -P ${CMAKE_CURRENT_SOURCE_DIR}/flywheel/cosim_exit_code.cmake)
+    endforeach()
+endif()
