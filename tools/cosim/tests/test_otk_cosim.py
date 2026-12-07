@@ -96,9 +96,10 @@ class Bench:
 
     def __init__(self, peer_kwargs, step):
         self.a, b = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        self.a.settimeout(5)  # a test that fails must fail, not hang
         self.peer = c.Peer(fd=b.detach(), **peer_kwargs)
         self.code = None
-        self.thread = threading.Thread(target=self._run, args=(step,))
+        self.thread = threading.Thread(target=self._run, args=(step,), daemon=True)
         self.thread.start()
 
     def _run(self, step):
