@@ -65,7 +65,7 @@ openFPGALoader -b tangnano20k build-gateware/bridge.fs    # into the Tang's SRAM
     --dev /dev/serial/by-id/usb-SIPEED_USB_Debugger_<serial>-if01-port0
 ```
 
-The flywheel then steps on the bridge's clock, its crank pattern turning at the flywheel's speed on pin 73, and the run writes `hard.budget.csv`, its budget declared and measured ([§9](bridge-protocol.md#9-the-budget-of-a-hard-run)). With `--fidelity examples/flywheel/fidelity.csv --bridge-fidelity gateware/tang_nano_20k/fidelity.csv` the run is checked first against what the bridge guarantees, and refused (exit 5) if it asks for more. A whole machine on it: [open-crank's Level 2](https://github.com/Open-Heavy-Machinery/open-crank#level-2-your-firmware-as-the-engine-ecu), an engine ECU on a real board against the simulated engine.
+The flywheel then steps on the bridge's clock, its crank pattern turning at the flywheel's speed on pin 73, and the run writes `hard.budget.csv`, its budget declared and measured ([§9](bridge-protocol.md#9-the-budget-of-a-hard-run)). With `--fidelity examples/flywheel/fidelity.csv --bridge-fidelity gateware/tang_nano_20k/fidelity.csv` the run is checked first against what the bridge guarantees, and refused (exit 5) if it asks for more. A whole machine on it: [open-crank's Level 2](https://github.com/Open-Heavy-Machinery/open-crank/blob/v1.3.0/README.md#level-2-your-firmware-as-the-engine-ecu), an engine ECU on a real board against the simulated engine.
 
 ## Using it from an application
 
