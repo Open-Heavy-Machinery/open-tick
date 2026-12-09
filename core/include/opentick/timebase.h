@@ -26,9 +26,9 @@
 /** @brief Simulated time, or a duration, in nanoseconds. */
 typedef uint64_t OtkNs;
 
-#define OTK_NS_PER_US UINT64_C(1000)
-#define OTK_NS_PER_MS UINT64_C(1000000)
-#define OTK_NS_PER_S UINT64_C(1000000000)
+#define OTK_NS_PER_US UINT64_C(1000)       /**< nanoseconds in a microsecond */
+#define OTK_NS_PER_MS UINT64_C(1000000)    /**< nanoseconds in a millisecond */
+#define OTK_NS_PER_S UINT64_C(1000000000)  /**< nanoseconds in a second */
 
 /** @brief Milliseconds to nanoseconds. */
 static inline OtkNs otk_ns_from_ms(uint64_t ms) {

@@ -39,11 +39,14 @@
 
 /** @brief The version of the format this parser reads (the metadata line). */
 #define OTK_FIDELITY_FORMAT_VERSION 1
-#define OTK_FIDELITY_MAX_SIGNALS 64
+#define OTK_FIDELITY_MAX_SIGNALS 64 /**< most rows one file may hold */
 #define OTK_FIDELITY_NAME_MAX 32 /**< with the terminating NUL */
 
+/** @brief Whose file it is: the machine's (what it requires) or the bridge's (what it guarantees). */
 typedef enum { OTK_FIDELITY_SIDE_MACHINE = 0, OTK_FIDELITY_SIDE_BRIDGE } OtkFidelitySide;
+/** @brief A signal's direction: to the device under test, or from it. */
 typedef enum { OTK_FIDELITY_TO_DUT = 0, OTK_FIDELITY_FROM_DUT } OtkFidelityDir;
+/** @brief How a signal crosses the bridge: `rotary`, `capture`, `analog` or `level`. */
 typedef enum {
     OTK_FIDELITY_ROTARY = 0,
     OTK_FIDELITY_CAPTURE,
@@ -61,23 +64,26 @@ typedef enum {
     OTK_FIDELITY_NUM_COLUMNS
 } OtkFidelityColumn;
 
+/** @brief One row of a file: a signal and its numbers. */
 typedef struct {
-    char name[OTK_FIDELITY_NAME_MAX];
-    OtkFidelityDir dir;
-    OtkFidelityTransport transport;
+    char name[OTK_FIDELITY_NAME_MAX]; /**< the signal (machine) or the channel (bridge) */
+    OtkFidelityDir dir;               /**< its direction */
+    OtkFidelityTransport transport;   /**< its transport */
     bool has[OTK_FIDELITY_NUM_COLUMNS]; /**< false: an empty cell */
-    uint64_t value[OTK_FIDELITY_NUM_COLUMNS];
+    uint64_t value[OTK_FIDELITY_NUM_COLUMNS]; /**< by OtkFidelityColumn; meaningful where @c has is true */
     unsigned line; /**< in its file, from 1 */
 } OtkFidelitySignal;
 
+/** @brief One fidelity file, as read by otk_fidelity_parse(). */
 typedef struct {
-    OtkFidelitySide side;
-    bool has_lead, has_delay;
+    OtkFidelitySide side;           /**< metadata side */
+    bool has_lead;                  /**< the metadata gave lead_ns */
+    bool has_delay;                 /**< the metadata gave dut_to_plant_delay_ns */
     uint64_t lead_ns;               /**< metadata lead_ns (bridge) */
     uint64_t dut_to_plant_delay_ns; /**< metadata dut_to_plant_delay_ns (bridge) */
-    char link[OTK_FIDELITY_NAME_MAX];
-    size_t n;
-    OtkFidelitySignal sig[OTK_FIDELITY_MAX_SIGNALS];
+    char link[OTK_FIDELITY_NAME_MAX];   /**< metadata link, the link the numbers were measured on; empty if absent */
+    size_t n;                           /**< rows held */
+    OtkFidelitySignal sig[OTK_FIDELITY_MAX_SIGNALS]; /**< the rows, in file order */
 } OtkFidelityFile;
 
 /** @brief Where a file could not be read. */
@@ -96,16 +102,18 @@ typedef struct {
  */
 bool otk_fidelity_parse(const char *text, size_t len, OtkFidelityFile *f, OtkFidelityError *err);
 
+/** @brief The outcome of otk_fidelity_check(). */
 typedef enum {
-    OTK_FIDELITY_OK = 0,
+    OTK_FIDELITY_OK = 0,          /**< every machine row is within the bridge's */
     OTK_FIDELITY_WRONG_SIDE,      /**< the machine file is not side=machine, or the bridge's not side=bridge */
     OTK_FIDELITY_NO_CHANNEL,      /**< no bridge row left with that direction and transport */
     OTK_FIDELITY_NOT_GUARANTEED,  /**< required, and the bridge's cell is empty */
     OTK_FIDELITY_NOT_MET          /**< required, and the bridge's number does not meet it */
 } OtkFidelityVerdict;
 
+/** @brief The check's result and, on a failure, where it failed. */
 typedef struct {
-    OtkFidelityVerdict verdict;
+    OtkFidelityVerdict verdict; /**< OTK_FIDELITY_OK, or the first failure */
     size_t machine_row;       /**< index of the signal that failed */
     size_t bridge_row;        /**< the bridge row it took (NOT_GUARANTEED, NOT_MET) */
     OtkFidelityColumn column; /**< NOT_GUARANTEED, NOT_MET */

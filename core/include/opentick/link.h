@@ -74,16 +74,17 @@ typedef struct {
 
 /** @brief The faults' current values. All zero: no fault. */
 typedef struct {
-    bool drop;
+    bool drop;            /**< every matching frame is lost */
     uint32_t drop_one_in; /**< 0: off */
-    OtkNs delay;
+    OtkNs delay;          /**< fixed extra delay of matching frames */
     OtkNs jitter;         /**< largest extra delay */
     uint8_t corrupt;      /**< byte to flip, 1-based; 0: off */
-    bool bus_off;
+    bool bus_off;         /**< nothing passes in this direction */
 } OtkLinkFaults;
 
+/** @brief A frame in flight in a link's delay line. */
 typedef struct {
-    OtkCanFrame frame;
+    OtkCanFrame frame; /**< the frame, as it will be delivered */
     OtkNs due;      /**< delivery time */
     OtkNs pushed;   /**< when the sender sent it */
     bool corrupted; /**< corrupt flipped a byte */
@@ -100,15 +101,20 @@ typedef enum {
 
 /** @brief What a link did to one frame. */
 typedef struct {
-    OtkLinkLoss lost;
+    OtkLinkLoss lost; /**< why it was lost, or OTK_LINK_LOST_NONE */
     bool corrupted; /**< a byte was flipped (the frame is as delivered) */
     OtkNs pushed;   /**< when the sender sent it */
     OtkNs due;      /**< when it was due; for a frame lost when sent, the send time */
 } OtkLinkInfo;
 
+/**
+ * @brief One direction of a CAN path, with its faults and its delay line.
+ *        Set it up with otk_link_init(), and change its faults with
+ *        otk_link_set_faults() and otk_link_set_filter().
+ */
 typedef struct {
     OtkLinkFilter filters[OTK_LINK_FAULT_COUNT]; /**< bus_off's is not used */
-    OtkLinkFaults faults;
+    OtkLinkFaults faults;                /**< the faults now in force */
     OtkLinkSlot line[OTK_CAN_QUEUE_MAX]; /**< in push order */
     size_t cap;                          /**< configured capacity, 1..OTK_CAN_QUEUE_MAX */
     size_t n;                            /**< frames in flight */

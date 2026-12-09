@@ -33,11 +33,12 @@
 #define OTK_CAN_SFF_MASK 0x000007FFUL /**< largest 11-bit identifier */
 #define OTK_CAN_EFF_MASK 0x1FFFFFFFUL /**< largest 29-bit identifier */
 
+/** @brief One CAN or CAN FD frame, as it is on the bus. */
 typedef struct {
     uint32_t id;    /**< 11- or 29-bit identifier, without flag bits */
     uint8_t flags;  /**< OTK_CAN_* */
     uint8_t len;    /**< payload length in bytes */
-    uint8_t data[OTK_CAN_MAX_LEN];
+    uint8_t data[OTK_CAN_MAX_LEN]; /**< payload; only the first @c len bytes are meaningful */
 } OtkCanFrame;
 
 /**
@@ -60,7 +61,7 @@ bool otk_can_frame_valid(const OtkCanFrame *f);
  *        and counted, as on a real controller whose mailboxes are full.
  */
 typedef struct {
-    OtkCanFrame frames[OTK_CAN_QUEUE_MAX];
+    OtkCanFrame frames[OTK_CAN_QUEUE_MAX]; /**< storage; use the otk_can_queue_* functions, not this array */
     size_t cap;         /**< configured capacity, 1..OTK_CAN_QUEUE_MAX */
     size_t n;           /**< frames held */
     uint32_t overflows; /**< frames lost because the queue was full */

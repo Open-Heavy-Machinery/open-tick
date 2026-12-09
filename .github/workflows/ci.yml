@@ -205,6 +205,25 @@ jobs:
       - uses: actions/checkout@v4
       - run: tools/check_deps.sh
 
+  api:
+    name: API reference (Doxygen; every symbol in core/include/opentick/ documented)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Doxygen, pinned (tools/doxygen.sh), cached by its pin
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/open-tick/doxygen
+          key: doxygen-${{ hashFiles('tools/doxygen.sh') }}
+      - name: Generate the reference; any warning fails
+        run: tools/api_docs.sh build/api
+      - name: Upload the reference
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-reference
+          path: build/api/html
+          if-no-files-found: error
+
   changes:
     name: what changed (mutations are skipped when only docs changed)
     runs-on: ubuntu-latest

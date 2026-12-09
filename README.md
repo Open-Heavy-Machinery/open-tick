@@ -97,9 +97,10 @@ open-tick/
 ## Checks
 
 - `tools/check_deps.sh`: `core/` uses ISO C only, and nothing includes an application.
+- `tools/api_docs.sh`: generates the API reference of `core/include/opentick/` with Doxygen ([docs/api/](docs/api/)) and fails if a symbol there is undocumented. Doxygen comes pinned by SHA-256 from `tools/doxygen.sh`, into `~/.cache`, without sudo.
 - `tools/mutation_check.sh`: breaks 104 behaviours on purpose and requires the tests to notice each one. Ten of them need a CAN interface (`vcan0`, or a private one with `unshare -rn`; see the script's header); CI gives them one.
 
-CI runs both, plus gcc and clang in Debug and Release with warnings as errors, a sanitizer build, a core-only build on macOS, the profile compiler's tests on Ubuntu and macOS, and the SocketCAN bridge on `vcan` when the runner allows it.
+CI runs all three, uploads the reference as the artifact `api-reference`, and adds gcc and clang in Debug and Release with warnings as errors, a sanitizer build, a core-only build on macOS, the profile compiler's tests on Ubuntu and macOS, and the SocketCAN bridge on `vcan` when the runner allows it.
 
 ## What it is not
 

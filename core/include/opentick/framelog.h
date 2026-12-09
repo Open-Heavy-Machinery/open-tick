@@ -66,30 +66,36 @@ typedef enum {
     OTK_FRAME_CORRUPT      /**< delivered with one byte flipped */
 } OtkFrameFault;
 
+/** @brief What otk_framelog_init() writes in the metadata line. */
 typedef struct {
     OtkNs step;           /**< step period, > 0; every t must be a multiple */
-    OtkBusClock bus_clock;
+    OtkBusClock bus_clock; /**< where the rows' bus times come from */
     bool err_known;       /**< the bound below is stated */
     uint64_t err_ns;      /**< bound on |t_bus error|, when err_known */
     const char *source;   /**< program and version, or NULL; no ';' or line break */
 } OtkFrameLogConfig;
 
+/** @brief One frame, as otk_framelog_frame() writes it. */
 typedef struct {
     OtkNs t;              /**< logical time */
     OtkNs t_bus;          /**< bus time, or OTK_FRAMELOG_NO_TIME */
-    OtkFrameDir dir;
+    OtkFrameDir dir;      /**< its direction */
     const char *link;     /**< the link's name, or NULL / "" when no link carries the frame */
     const OtkCanFrame *frame; /**< as the receiver got it; as sent if it was lost */
-    OtkFrameFault fault;
+    OtkFrameFault fault;  /**< what its link did to it */
 } OtkFrameRow;
 
+/**
+ * @brief A frame log being written. Set it up with otk_framelog_init(),
+ *        and read its state with otk_framelog_ok() and otk_framelog_error().
+ */
 typedef struct {
-    FILE *fp;
-    OtkNs step;
-    OtkBusClock bus_clock;
-    uint64_t rows;
-    bool error;
-    char error_msg[128];
+    FILE *fp;              /**< the file written to */
+    OtkNs step;            /**< from the configuration */
+    OtkBusClock bus_clock; /**< from the configuration */
+    uint64_t rows;         /**< rows written */
+    bool error;            /**< an error happened; the first is kept */
+    char error_msg[128];   /**< the first error, if @c error */
 } OtkFrameLog;
 
 /**
