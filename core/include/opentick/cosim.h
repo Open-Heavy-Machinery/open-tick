@@ -28,11 +28,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define OTK_COSIM_VERSION 1U
+#define OTK_COSIM_VERSION 1U      /**< protocol version, byte 4 of the header */
 #define OTK_COSIM_MAX_VECTORS 64U /**< values in each direction */
 #define OTK_COSIM_NAME_MAX 63U    /**< characters in a value's name */
 #define OTK_COSIM_TEXT_MAX 200U   /**< characters in a REFUSE's text */
-#define OTK_COSIM_HEADER_BYTES 8U
+#define OTK_COSIM_HEADER_BYTES 8U /**< the header every message begins with: magic, version, kind, reserved */
 /** The largest message: a HELLO with every name at its longest. */
 #define OTK_COSIM_MSG_MAX \
     (OTK_COSIM_HEADER_BYTES + 12U + 2U * OTK_COSIM_MAX_VECTORS * (1U + OTK_COSIM_NAME_MAX))
@@ -79,11 +79,11 @@ typedef enum {
  * direction no name appears twice.
  */
 typedef struct {
-    uint64_t step_ns;
-    size_t n_to_peer;
-    const char *const *to_peer;
-    size_t n_to_bench;
-    const char *const *to_bench;
+    uint64_t step_ns;            /**< the step, in nanoseconds */
+    size_t n_to_peer;            /**< values the bench sends each step */
+    const char *const *to_peer;  /**< their names, in the order they are sent */
+    size_t n_to_bench;           /**< values the peer sends back each step */
+    const char *const *to_bench; /**< their names, in the order they are sent */
 } OtkCosimDecl;
 
 /** @brief "version", "step", ..., or "ok"; "unknown" outside the enum. */

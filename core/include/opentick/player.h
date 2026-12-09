@@ -28,11 +28,15 @@
 /** @brief Applies one event to the application's signals. */
 typedef void (*OtkApplyFn)(void *ctx, OtkSignalId signal, double value);
 
+/**
+ * @brief Plays a scenario's events into the application, in time order.
+ *        Set it up with otk_player_init().
+ */
 typedef struct {
     const OtkScenario *scenario; /**< may be NULL: nothing to play */
     size_t next;                 /**< index of the next event to apply */
-    OtkApplyFn apply;
-    void *ctx;
+    OtkApplyFn apply; /**< called for each event but `end`; may be NULL */
+    void *ctx;        /**< passed to @c apply as is */
 } OtkPlayer;
 
 /** @brief Sets up a player. @p scenario may be NULL. */

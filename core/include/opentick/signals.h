@@ -46,7 +46,9 @@ typedef struct {
 /**
  * @brief Checks that a table is usable: names present, well formed, unique,
  *        and none of them `end`.
- * @param err receives a message such as "signal 3: duplicate name 'load_nm'"
+ * @param t the table to check; NULL fails
+ * @param err receives a message such as "signal 3: duplicate name 'load_nm'"; may be NULL
+ * @param err_len size of @p err in bytes; the message is truncated to fit
  * @return true if the table is valid
  */
 bool otk_signal_table_check(const OtkSignalTable *t, char *err, size_t err_len);

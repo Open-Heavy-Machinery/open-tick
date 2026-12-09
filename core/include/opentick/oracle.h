@@ -55,21 +55,21 @@
 
 /** @brief A number, or a gap (no value). */
 typedef struct {
-    bool gap;
-    double value;
+    bool gap;     /**< true: no value, and @c value is not used */
+    double value; /**< the number, when not a gap */
 } OtkOracleValue;
 
 /** @brief One observable. Its default holds before the first update and once the last update is older than stale. */
 typedef struct {
-    const char *name;
-    OtkNs stale;
+    const char *name; /**< its name in criteria files */
+    OtkNs stale;      /**< age after which the last update no longer counts */
     OtkOracleValue fallback; /**< the default value */
 } OtkOracleObservable;
 
 /** @brief A new value for one observable, decoded from a frame. */
 typedef struct {
     size_t observable; /**< index in the table */
-    OtkOracleValue value;
+    OtkOracleValue value; /**< its new value */
 } OtkOracleUpdate;
 
 /**
@@ -80,76 +80,85 @@ typedef size_t (*OtkOracleDecodeFn)(void *ctx, const OtkCanFrame *f, OtkOracleUp
 
 /** @brief The application's observables and its frame decoder. */
 typedef struct {
-    const OtkOracleObservable *observables;
+    const OtkOracleObservable *observables; /**< the observables, @c count of them */
     size_t count;            /**< 1..OTK_ORACLE_MAX_OBSERVABLES */
-    OtkOracleDecodeFn decode;
+    OtkOracleDecodeFn decode; /**< called with every frame */
     void *ctx;               /**< passed to decode */
 } OtkOracleTable;
 
+/** @brief A term's comparison. */
 typedef enum {
-    OTK_ORACLE_EQ = 0,
-    OTK_ORACLE_NE,
-    OTK_ORACLE_LT,
-    OTK_ORACLE_LE,
-    OTK_ORACLE_GT,
-    OTK_ORACLE_GE
+    OTK_ORACLE_EQ = 0, /**< `==` */
+    OTK_ORACLE_NE,     /**< `!=` */
+    OTK_ORACLE_LT,     /**< `<` */
+    OTK_ORACLE_LE,     /**< `<=` */
+    OTK_ORACLE_GT,     /**< `>` */
+    OTK_ORACLE_GE      /**< `>=` */
 } OtkOracleOp;
 
+/** @brief One term of a condition: an observable compared with a number. A gap never holds. */
 typedef struct {
-    size_t observable;
-    OtkOracleOp op;
-    double rhs;
+    size_t observable; /**< index in the table */
+    OtkOracleOp op;    /**< the comparison */
+    double rhs;        /**< the number it is compared with */
 } OtkOracleTerm;
 
 /** @brief One criterion, as loaded, and its grading so far. */
 typedef struct {
-    char id[OTK_ORACLE_MAX_ID];
-    char text[OTK_ORACLE_MAX_TEXT];
-    int64_t from_ns;
-    int64_t until_ns;
-    int64_t tolerance_ns;
-    OtkOracleTerm terms[OTK_ORACLE_MAX_TERMS];
-    size_t n_terms;
+    char id[OTK_ORACLE_MAX_ID];     /**< the criterion's id, such as `S1` */
+    char text[OTK_ORACLE_MAX_TEXT]; /**< its text, for the report */
+    int64_t from_ns;      /**< start of the window, events resolved */
+    int64_t until_ns;     /**< end of the window, events resolved */
+    int64_t tolerance_ns; /**< longest the condition may be false without failing */
+    OtkOracleTerm terms[OTK_ORACLE_MAX_TERMS]; /**< the condition's terms */
+    size_t n_terms;       /**< number of terms */
     size_t n_antecedent;       /**< terms before `->`; 0 without implication */
 
     bool from_event;           /**< `from` is an event with a positive offset: reaction time is measured */
-    int64_t event_ns;
-    char event[OTK_ORACLE_MAX_LABEL];
+    int64_t event_ns;          /**< the time of `from`'s event, when from_event */
+    char event[OTK_ORACLE_MAX_LABEL]; /**< `from`'s event reference, for the report */
 
     /* Grading. */
     bool evaluated;            /**< at least one step fell inside the window */
     int64_t last_ns;           /**< last step inside the window */
-    bool failed;
+    bool failed;               /**< the condition was false for longer than the tolerance */
     int64_t fail_ns;           /**< first step of the false run that failed */
-    OtkOracleValue fail_values[OTK_ORACLE_MAX_OBSERVABLES];
-    bool false_run;
-    int64_t false_since_ns;
-    OtkOracleValue false_values[OTK_ORACLE_MAX_OBSERVABLES];
-    bool reaction_done;
+    OtkOracleValue fail_values[OTK_ORACLE_MAX_OBSERVABLES]; /**< the observables at fail_ns */
+    bool false_run;            /**< the condition is false now */
+    int64_t false_since_ns;    /**< start of the current false run */
+    OtkOracleValue false_values[OTK_ORACLE_MAX_OBSERVABLES]; /**< the observables at false_since_ns */
+    bool reaction_done;        /**< the reaction time is settled: `from` was reached */
     bool reaction_holding;     /**< the condition held at `from` */
     int64_t true_since_ns;     /**< start of the current uninterrupted true run since the event, -1 if none */
 } OtkOracleCriterion;
 
+/**
+ * @brief An oracle: criteria loaded with otk_oracle_parse() or
+ *        otk_oracle_load(), graded step by step.
+ */
 typedef struct {
-    const OtkOracleTable *table;
-    OtkNs step;
-    OtkOracleCriterion criteria[OTK_ORACLE_MAX_CRITERIA];
-    size_t n;
+    const OtkOracleTable *table; /**< the application's observables */
+    OtkNs step;                  /**< time between two steps */
+    OtkOracleCriterion criteria[OTK_ORACLE_MAX_CRITERIA]; /**< the first @c n are used */
+    size_t n;                    /**< number of criteria */
 
     OtkOracleValue last[OTK_ORACLE_MAX_OBSERVABLES]; /**< last decoded value */
-    bool seen[OTK_ORACLE_MAX_OBSERVABLES];
-    OtkNs last_ns[OTK_ORACLE_MAX_OBSERVABLES];
+    bool seen[OTK_ORACLE_MAX_OBSERVABLES];          /**< the observable has been updated at least once */
+    OtkNs last_ns[OTK_ORACLE_MAX_OBSERVABLES];      /**< time of its last update */
     OtkOracleValue now[OTK_ORACLE_MAX_OBSERVABLES];  /**< values at the last step, defaults applied */
 } OtkOracle;
 
 /**
  * @brief Parses criteria text and resolves its event references.
  *
+ * @param o         receives the criteria
+ * @param text      the criteria, as text
  * @param table     the application's observables; must outlive the oracle
  * @param scenario  the scenario the run plays
  * @param signals   the signal table the scenario was loaded with
  * @param step      time between two calls of otk_oracle_step(), at least 1 ns
- * @param err       receives a message such as "line 3: unknown observable 'rpm'" on failure
+ * @param err       receives a message such as "line 3: unknown observable 'rpm'" on failure; may be NULL
+ * @param err_len   size of @p err in bytes; the message is truncated to fit
  * @return false on any format error; the oracle then holds no criteria
  */
 bool otk_oracle_parse(OtkOracle *o, const char *text, const OtkOracleTable *table, const OtkScenario *scenario,

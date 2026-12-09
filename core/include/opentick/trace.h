@@ -35,6 +35,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
+/** @brief A column's kind: how its values are printed. */
 typedef enum {
     OTK_COL_REAL = 0, /**< printed with a fixed number of decimals, like "%.2f" */
     OTK_COL_INT,      /**< signed integer, like "%d" */
@@ -42,20 +43,25 @@ typedef enum {
     OTK_COL_TEXT      /**< text without commas, quotes or line breaks */
 } OtkColumnKind;
 
+/** @brief One column of a trace. */
 typedef struct {
-    const char *name;
-    OtkColumnKind kind;
+    const char *name;   /**< the header's name; no comma, quote or line break */
+    OtkColumnKind kind; /**< its kind */
     int decimals; /**< OTK_COL_REAL only, 0..17 */
 } OtkTraceColumn;
 
+/**
+ * @brief A trace being written. Set it up with otk_trace_init(), and read
+ *        its state with otk_trace_ok() and otk_trace_error().
+ */
 typedef struct {
-    FILE *fp;
-    const OtkTraceColumn *cols;
-    size_t n_cols;
+    FILE *fp;                   /**< the file written to */
+    const OtkTraceColumn *cols; /**< the columns, as given to otk_trace_init() */
+    size_t n_cols;              /**< number of columns */
     size_t col;      /**< next column in the current row */
     uint64_t rows;   /**< rows completed */
-    bool error;
-    char error_msg[128];
+    bool error;          /**< an error happened; the first is kept */
+    char error_msg[128]; /**< the first error, if @c error */
 } OtkTrace;
 
 /**
@@ -66,11 +72,13 @@ typedef struct {
 bool otk_trace_init(OtkTrace *t, FILE *fp, const OtkTraceColumn *cols, size_t n_cols);
 
 /** @name Values of the current row, in column order
+ * A value of the wrong kind for its column is reported as an error, and so
+ * is a value past the last column.
  * @{ */
-void otk_trace_real(OtkTrace *t, double v);
-void otk_trace_int(OtkTrace *t, long long v);
-void otk_trace_uint(OtkTrace *t, unsigned long long v);
-void otk_trace_text(OtkTrace *t, const char *s);
+void otk_trace_real(OtkTrace *t, double v);             /**< a value for an OTK_COL_REAL column, with its decimals */
+void otk_trace_int(OtkTrace *t, long long v);           /**< a value for an OTK_COL_INT column */
+void otk_trace_uint(OtkTrace *t, unsigned long long v); /**< a value for an OTK_COL_UINT column */
+void otk_trace_text(OtkTrace *t, const char *s);        /**< a value for an OTK_COL_TEXT column; NULL, or a comma, quote or line break in it, is an error and leaves the cell empty */
 void otk_trace_empty(OtkTrace *t); /**< a column with no value in this row (any kind) */
 /** @} */
 

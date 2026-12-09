@@ -1,0 +1,37 @@
+# Doxygen configuration for open-tick's public API: the headers in
+# core/include/opentick/, and nothing else. Only the settings that differ
+# from Doxygen's defaults are here. Run it with tools/api_docs.sh.
+
+PROJECT_NAME           = open-tick
+PROJECT_NUMBER         = $(OTK_API_VERSION)
+PROJECT_BRIEF          = "The beat a simulated machine keeps"
+OUTPUT_DIRECTORY       = $(OTK_API_OUT)
+STRIP_FROM_PATH        = core/include
+FULL_PATH_NAMES        = YES
+
+INPUT                  = core/include/opentick docs/api/mainpage.md
+FILE_PATTERNS          = *.h
+RECURSIVE              = NO
+USE_MDFILE_AS_MAINPAGE = docs/api/mainpage.md
+
+OPTIMIZE_OUTPUT_FOR_C  = YES
+TYPEDEF_HIDES_STRUCT   = NO
+EXTRACT_ALL            = NO
+EXTRACT_STATIC         = YES
+SORT_MEMBER_DOCS       = NO
+
+QUIET                  = YES
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = YES
+WARN_IF_DOC_ERROR      = YES
+WARN_IF_INCOMPLETE_DOC = YES
+WARN_NO_PARAMDOC       = NO
+WARN_AS_ERROR          = FAIL_ON_WARNINGS
+WARN_LOGFILE           = $(OTK_API_OUT)/warnings.log
+
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+GENERATE_TREEVIEW      = YES
+SEARCHENGINE           = YES
+SOURCE_BROWSER         = NO
+HAVE_DOT               = NO
