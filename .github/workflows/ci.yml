@@ -55,13 +55,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build and test as the README says
+      - name: Try it, as the README says
         run: |
           tools/profile/install.sh
+          cmake -S . -B build && cmake --build build
+          ./build/otk-flywheel examples/flywheel/step.csv --criteria examples/flywheel/step.accept.csv \
+              --trace step.csv --verdicts step.verdicts.csv
+      - name: Build and test as docs/guide.md says
+        run: |
           cmake -S . -B build
           cmake --build build
           ctest --test-dir build --output-on-failure
-      - name: Run the example as the README says
+      - name: Run the example as docs/guide.md says
         run: |
           ./build/otk-flywheel examples/flywheel/step.csv
           ./build/otk-flywheel examples/flywheel/step.csv --trace flywheel.csv

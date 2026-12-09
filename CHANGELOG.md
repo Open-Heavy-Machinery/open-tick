@@ -11,6 +11,7 @@ All notable changes to open-tick. The format follows [Keep a Changelog](https://
 ### Changed
 
 - Every symbol in `core/include/opentick/` is documented: 396 of 396, from 233. Only comments changed; the core's objects are identical byte for byte.
+- **The README is short and written for someone who does not know open-tick yet.** It now has five parts: what it is, with a picture of the example in open-rig; "Try it"; "How it fits", which says what each sibling uses and why; a map of the documents; and the status. Everything else moved unchanged: the guide went to [docs/guide.md](docs/guide.md), and the status paragraph went to [docs/README.md](docs/README.md). That page lists the formats and, under "For developers", the vision, architecture, roadmap, changelog and measurements. CI's `readme` job runs the new "Try it" block as written.
 
 ## [0.6.0] (2026-12-07): a lockstep co-simulation link
 
