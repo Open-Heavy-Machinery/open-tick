@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Doxygen for open-tick's API reference, reproducible and without sudo: the
-# release binary from doxygen.nl's GitHub releases, pinned by SHA-256, in one
+# release binary from Doxygen's own GitHub releases, pinned by SHA-256, in one
 # user cache. The system's doxygen is never used: its version changes between
 # distributions and runner images, and so would the warnings that CI fails on.
 #
