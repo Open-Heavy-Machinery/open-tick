@@ -26,6 +26,8 @@ What open-tick reads and writes, for anyone who writes a scenario or reads a run
 
 What changed, what is next and why, for whoever works on open-tick. None of it is needed to use it.
 
+Before a pull request: [CONTRIBUTING.md](../CONTRIBUTING.md), how to set up, the checks CI runs and how to run them locally, and the rules of this repository.
+
 | Document | What it holds |
 |---|---|
 | [VISION.md](../VISION.md) | why it exists, its vocabulary and its decisions, including what it is not |

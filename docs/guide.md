@@ -92,6 +92,8 @@ open-tick/
 
 ## Checks
 
+Before a pull request, run them as [CONTRIBUTING.md](../CONTRIBUTING.md) lists them, with the job of CI that runs each one.
+
 - `tools/check_deps.sh`: `core/` uses ISO C only, and nothing includes an application.
 - `tools/api_docs.sh`: generates the API reference of `core/include/opentick/` with Doxygen ([docs/api/](api/)) and fails if a symbol there is undocumented. Doxygen comes pinned by SHA-256 from `tools/doxygen.sh`, into `~/.cache`, without sudo.
 - `tools/mutation_check.sh`: breaks 104 behaviours on purpose and requires the tests to notice each one. Ten of them need a CAN interface (`vcan0`, or a private one with `unshare -rn`; see the script's header); CI gives them one.
