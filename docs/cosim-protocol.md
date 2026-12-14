@@ -1,6 +1,6 @@
 # The co-simulation protocol
 
-A **co-simulation peer** is a program that this project does not write, such as a physics engine, running as its own process, in lockstep with an application's machine. The machine (the **bench**) owns time: at every step it sends the peer a vector of named values, and the peer answers with its own vector for the same step, then advances exactly one step. This page is the contract between the two, protocol version **1**. It is the same for any machine. [open-crank](https://github.com/Open-Heavy-Machinery/open-crank) v1.1 *(planned)* puts MuJoCo's crane from [open-crane](https://github.com/Open-Heavy-Machinery/open-crane) behind it; [`otk-flywheel`](../examples/flywheel/flywheel.c) runs a second flywheel written in Python through it.
+A **co-simulation peer** is a program that this project does not write, such as a physics engine, running as its own process, in lockstep with an application's machine. The machine (the **bench**) owns time: at every step it sends the peer a vector of named values, and the peer answers with its own vector for the same step, then advances exactly one step. This page is the contract between the two, protocol version **1**. It is the same for any machine. [open-crank](https://github.com/Open-Heavy-Machinery/open-crank) puts MuJoCo's crane from [open-crane](https://github.com/Open-Heavy-Machinery/open-crane) behind it, since its `v1.1.0`; [`otk-flywheel`](../examples/flywheel/flywheel.c) runs a second flywheel written in Python through it.
 
 | Side | Code | Language |
 |---|---|---|
