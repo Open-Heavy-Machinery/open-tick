@@ -40,7 +40,7 @@ flowchart LR
 
 1. Every `#include` in `core/` is an ISO C header or one of core's own headers, and no file in `core/` asks for OS extensions.
 2. Every include with a path in the whole tree is either `opentick/...` and exists, or lives in a known system directory (`sys/`, `linux/`, `net/`, `netinet/`, `arpa/`). `<opencrank/j1939.h>` fails.
-3. A CI job builds and tests `core/` on macOS, where the Linux-only host zone is left out. "Builds anywhere" is checked, not claimed.
+3. A CI job builds and tests `core/` on macOS, where the Linux-only host zone is left out. It runs on `main` and on tags, not on pull requests, so every merge and every release is checked. "Builds anywhere" is checked, not claimed.
 
 ## 3. Modules
 

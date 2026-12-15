@@ -22,15 +22,15 @@ CI runs every one of these on each push ([`.github/workflows/ci.yml`](.github/wo
 | 2 | Sanitizers | configure with clang and `-fsanitize=address,undefined,float-cast-overflow -fno-sanitize-recover=all` (the job's exact flags), then 1 | `sanitizers` |
 | 3 | The dependency rule | `tools/check_deps.sh` | `dependencies` |
 | 4 | Every symbol of `core/include/opentick/` documented | `tools/api_docs.sh build/api` (Doxygen pinned, into `~/.cache`) | `api` |
-| 5 | The profile compiler | `"$(tools/profile/install.sh)" -I -B -m unittest discover -v -s tools/profile/tests` | `profiles`: Ubuntu and macOS, Python 3.10 and 3.14 |
+| 5 | The profile compiler | `"$(tools/profile/install.sh)" -I -B -m unittest discover -v -s tools/profile/tests` | `profiles`: Ubuntu and macOS (macOS on `main` and tags only), Python 3.10 and 3.14 |
 | 6 | Tests that can fail | `tools/mutation_check.sh` (the SocketCAN mutations need `vcan0`; see its header) | `mutation`, in four shards; skipped when only docs change |
 | 7 | The SocketCAN bridge | create `vcan0` (or `unshare -rn`), then `./build/tests/test_socketcan` and `./build/tests/test_hard_can` | `socketcan` |
 | 8 | The co-simulation link | `ctest --test-dir build -R cosim --output-on-failure` | `cosim`, Python 3.10 and 3.14 |
 | 9 | The gateware, if you touched `gateware/` | `gateware/tang_nano_20k/sim/run.sh build` and `sim/mutations.sh build` (Icarus Verilog) | `gateware`, which also builds the bitstream twice and compares |
 | 10 | The README and the guide, verbatim | their commands, as written | `readme` |
-| 11 | `core/` on a non-Linux host | the same as 1, on macOS | `core-only` |
+| 11 | `core/` on a non-Linux host | the same as 1, on macOS | `core-only` (on `main` and tags only) |
 
-If you cannot run one of them (no `vcan`, no macOS), say so in the pull request; CI will.
+If you cannot run one of them (no `vcan`, no macOS), say so in the pull request; CI will. The macOS jobs run only once the change is on `main`, because hosted macOS runners can leave a pull request queued for a long time.
 
 ## Rules that keep it a core
 
