@@ -1,10 +1,15 @@
 name: ci
 
-# Pull requests run on pull_request; main runs on push. Pushing a branch
-# that has a pull request no longer runs everything twice.
+# Pull requests run on pull_request; main and tags run on push. Pushing a
+# branch that has a pull request no longer runs everything twice.
+# The macOS jobs (core-only, and profiles' macOS half) run only on main and
+# tags: GitHub's hosted macOS runners left pull requests queued and red for
+# 15 minutes with no step run (F-172). Portability is still checked on every
+# merge, so before every release.
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
 
 permissions:
@@ -37,6 +42,7 @@ jobs:
   core-only:
     name: core on a non-Linux host (macOS), with the profile compiler's tests
     runs-on: macos-latest
+    if: github.event_name == 'push' # main and tags only (F-172)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -179,7 +185,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # macOS on main and tags only (F-172)
+        os: ${{ github.event_name == 'push' && fromJSON('["ubuntu-latest", "macos-latest"]') || fromJSON('["ubuntu-latest"]') }}
         python: ["3.10", "3.14"] # the ends of the range the installer accepts
     steps:
       - uses: actions/checkout@v4
