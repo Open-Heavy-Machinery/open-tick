@@ -23,6 +23,34 @@ It prints the run, then `otk-flywheel: PASS (3 of 3 criteria)`. Open `step.csv` 
 
 ## How it fits
 
+```mermaid
+flowchart LR
+    fw["<b>Your firmware</b><br/>you write this"]
+    bus(["<b>CAN bus</b>, J1939<br/>virtual or real wires"])
+    subgraph sim ["The simulated machine, on the PC"]
+        engine["Diesel engine + hydraulics<br/><i>open-crank</i>"]
+        crane["Crane physics in MuJoCo<br/><i>open-crane</i>"]
+        clock["Clock, scenarios, faults<br/><i>open-tick</i>"]
+    end
+    cab["Cab in the browser<br/><i>open-crane</i>"]
+    oracle["Oracle: PASS or FAIL<br/><i>open-tick</i>"]
+    rig["Replay in the browser<br/><i>open-rig</i>"]
+    fw <-- "run at 1500 rpm / running at 1500 rpm" --> bus
+    bus <--> engine
+    engine <-. "lockstep, every 10 ms" .-> crane
+    clock -.- engine
+    cab <--> bus
+    bus -. listens .-> oracle
+    oracle -- files --> rig
+    classDef yours fill:#f0883e33,stroke:#f0883e,stroke-width:3px
+    classDef here stroke:#8b949e,stroke-width:4px
+    class fw yours
+    class clock,oracle here
+    style sim fill:#4493f811,stroke:#4493f8,stroke-dasharray:6 6
+```
+
+*Your firmware (orange) against the simulated machine (blue). The box with the thick grey border is this repository.*
+
 open-tick is the part every machine shares, so each sibling writes only its machine:
 
 - **[open-crank](https://github.com/Open-Heavy-Machinery/open-crank)** has open-tick as a git submodule. It uses:

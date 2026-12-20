@@ -86,16 +86,23 @@ Every message begins with the same 8 bytes:
 
 ## A run
 
-```
-bench                                   peer
-  HELLO  (version, step, names)  ───▶
-                                 ◀───   ACCEPT (the same declaration)   or REFUSE (reason, text)
-  STEP   k = 0, values           ───▶
-                                 ◀───   REPLY  k = 0, values
-  STEP   k = 1, values           ───▶
-                                 ◀───   REPLY  k = 1, values
-  ...
-  BYE    steps                   ───▶                                    (the peer exits 0)
+```mermaid
+sequenceDiagram
+    participant B as Bench (owns time)
+    participant P as Peer (MuJoCo's crane, or any)
+    B->>P: HELLO: version, step, the names of the values
+    alt the same declaration
+        P->>B: ACCEPT: its declaration, byte for byte
+    else a difference
+        P->>B: REFUSE: reason, text
+    end
+    loop step k = 0, 1, 2, ...
+        B->>P: STEP k, values to the peer
+        P->>B: REPLY k, values to the bench (within 500 ms by default)
+        Note over P: advances exactly one step
+    end
+    B->>P: BYE: steps exchanged
+    Note over P: exits with status 0
 ```
 
 1. **The handshake.** The peer compares the HELLO with its own declaration. If they differ it answers REFUSE with the first difference: the version, then the step, then the values. If not, it answers ACCEPT with its declaration. The bench checks the ACCEPT too and requires its body to be **byte for byte its HELLO's**: a peer that accepts without checking is refused by the bench, with the same error names. So a mismatched version, step or set of values never reaches the first step.
