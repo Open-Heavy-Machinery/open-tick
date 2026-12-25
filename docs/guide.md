@@ -9,7 +9,7 @@ To a microcontroller, the world is voltages on pins, edges with timing and frame
 - **One clock.** Simulated time is owned by whoever runs the machine, never read from a clock. It is paced by the CPU (tests, CI), the wall clock (SIL), *(planned)* an emulator (Renode) or a bridge's oscillator (real silicon).
 - **Scenarios and faults as data.** Signal names come from the application, and a typo fails loudly with its line number.
 - **Transports.** CAN and CAN FD; the signal-level transports open-crank's Level 2 needs (tooth wheels, pulse capture, analog outputs) on the Tang Nano 20K (v0.4.0; the analog outputs are not yet measured on a board); UART, quadrature encoders, GPIO and I²C/SPI slaves when a sibling application needs them.
-- **Bridges.** An in-memory bridge, Linux SocketCAN (`vcan` or a USB-CAN adapter), and a Tang Nano 20K on the pins with the hard driver, where the bridge's oscillator paces the run (v0.4.0); *(planned)* a Raspberry Pi Pico when open-robots starts.
+- **Bridges.** An in-memory bridge, Linux SocketCAN (`vcan` or a USB-CAN adapter), and a Tang Nano 20K on the pins with the hard driver, where the bridge's oscillator paces the run (v0.4.0); *(planned)* a Raspberry Pi Pico when open-robots needs pins.
 - **An oracle** that grades a device under test only by the frames it sends, against criteria written as data, with reaction times measured from the injected event. The application says what its frames mean; the criteria format is documented in [docs/criteria-format.md](criteria-format.md). Its verdicts can also be written as a file for programs and viewers ([docs/verdict-format.md](verdict-format.md)), which [open-rig](https://github.com/Open-Heavy-Machinery/open-rig) draws over the trace.
 - **Traces** with columns the application registers, which refuse to shift a column silently. The file's shape is documented in [docs/trace-format.md](trace-format.md).
 - **Frame logs** (v0.3.1): every CAN frame of a run, with its logical time (the step, which places it on the trace's axis), its bus time (measured, with the clock named in the file) and what the links did to it ([docs/frame-log-format.md](frame-log-format.md)).
@@ -20,7 +20,7 @@ To a microcontroller, the world is voltages on pins, edges with timing and frame
 | Project | What it brings |
 |---|---|
 | [open-crank](https://github.com/Open-Heavy-Machinery/open-crank) | heavy-duty diesel (and later electrical) plants, a simulated engine ECU, J1939, MISRA-oriented reference firmware |
-| open-robots *(planned)* | generic DC motors, encoders and IMUs for robots, with no J1939 |
+| [open-robots](https://github.com/Open-Heavy-Machinery/open-robots) | robots in MuJoCo and their simulated motor controllers, with no J1939 |
 
 Applications depend on open-tick, never the other way round, and CI checks it.
 

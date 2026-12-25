@@ -28,7 +28,7 @@ As far as we know, nothing open and affordable combines **a plant contract, one 
 flowchart BT
     T["open-tick<br/>time, step, scenarios, oracle,<br/>transports, bridges, fidelity contract"]
     C["open-crank<br/>diesel and electrical plants, engine ECU,<br/>J1939, MISRA-oriented reference firmware"]
-    R["open-robots (planned)<br/>DC motors, encoders, IMU,<br/>no PGNs"]
+    R["open-robots<br/>robots and their motors,<br/>no PGNs"]
     Y["your application"]
     C --> T
     R --> T
@@ -39,7 +39,7 @@ flowchart BT
 |---|---|---|---|
 | **open-tick** | time, step, scenarios, oracle, transports, bridges, fidelity contract | all of them | (it owns the bridges) |
 | **open-crank** | diesel and (later) electrical plants, simulated engine ECU, J1939 PGNs, reference firmware, machine profiles | CAN (its Level 1); tooth wheels, injector capture, analog (its Level 2) | Tang Nano 20K |
-| **open-robots** *(planned)* | generic DC motors, encoders, IMU, no J1939 | UART for SIL; quadrature out, PWM capture | Raspberry Pi Pico (PIO) |
+| **open-robots** | robots in MuJoCo and their motor controllers, no J1939; generic DC motors, encoders and an IMU *(planned)* | CAN; UART, quadrature out and PWM capture *(planned)* | Raspberry Pi Pico (PIO) *(planned)* |
 
 **The rule: applications depend on open-tick, never the other way round.** This is the same one-way rule that open-crank enforces between its zones, and it will be enforced the same way: by a CI check, not a promise.
 
@@ -104,7 +104,7 @@ flowchart BT
 |---|---|---|---|
 | in-memory | same process | message | v0.1 (CAN queues; open-crank's loop uses them) |
 | host | SocketCAN, serial port | message | SocketCAN v0.1 (classic and CAN FD); serial planned, when an application needs it |
-| **Raspberry Pi Pico (RP2040 / RP2350, PIO)** | USB | signal-level | when open-robots starts |
+| **Raspberry Pi Pico (RP2040 / RP2350, PIO)** | USB | signal-level | planned, when open-robots needs pins |
 | **Tang Nano 20K (Gowin GW2AR-18)** | USB | signal-level | planned: open-tick v0.4, for open-crank v0.4 (first signal-level bridge) |
 | Renode | lockstep, virtual time | message (later signal-level) | Track R (moved here from open-crank) |
 
