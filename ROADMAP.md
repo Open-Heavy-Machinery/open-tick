@@ -18,7 +18,8 @@ Scope is deliberately narrow, as in open-crank. Each milestone is small enough t
 | **v0.5** (done, `v0.5.0`) | Profiles: YAML compiled to C | open-crank v0.5 |
 | **v0.6** (done, `v0.6.0`) | Lockstep co-simulation link: an external physics engine as a peer | open-crank v1.1 |
 | **Track R** | Renode virtual-time driver (parallel) | open-crank Track R |
-| **When a sibling starts** | open-robots in SIL, Raspberry Pi Pico bridge, register-mapped slaves | open-robots |
+| **Second consumer** (done, on `v0.6.0`) | open-robots in SIL, with no change to open-tick | open-robots v0.1 |
+| **When a sibling needs them** | A serial transport, Raspberry Pi Pico bridge, register-mapped slaves | open-robots |
 
 ## Definition of done (every release)
 
@@ -211,20 +212,24 @@ Each open-crank milestone, and what it pulls from open-tick:
 - **v1.1** → open-tick v0.6 (lockstep co-simulation link).
 - **Track R** → open-tick Track R (Renode virtual-time driver).
 
-## When a sibling starts
+## When a sibling needs them
 
-These milestones keep their scope and exit criteria. They get a version number when open-robots, or another sibling application, actually starts. Until then nothing here is built.
+open-robots has started, and its first version needed nothing new here. The milestones below that are not done keep their scope and exit criteria. Each gets a version number when open-robots, or another sibling application, needs it. Until then it is not built.
 
 ### Second consumer: open-robots in SIL
 
 **Goal.** A second, very different application runs on the same core, and what it forced to change is written down.
 
-**In scope.** open-robots with the simplest possible machine: one DC motor with an encoder, exposed over a UART message transport in SIL through the host serial bridge. A DUT on a USB-UART link (STM32 or Arduino) controls its speed.
+**Status: done** (2026-12-25), with open-robots [`v0.1.0`](https://github.com/Open-Heavy-Machinery/open-robots/releases/tag/v0.1.0). The first robot is not the one planned here, a DC motor on a UART. It is a four-wheel mecanum base in MuJoCo, whose four ODrive motor controllers are commanded over CAN.
 
 **Exit criteria**
 
-1. open-crank and open-robots run on the same open-tick release.
-2. A written list of what open-robots forced to change in open-tick, and why.
+- [x] 1. open-crank and open-robots run on the same open-tick release. *Both on `v0.6.0`.*
+- [x] 2. A written list of what open-robots forced to change in open-tick, and why. *Nothing. It met two limits, written in [its ROADMAP](https://github.com/Open-Heavy-Machinery/open-robots/blob/v0.1.0/ROADMAP.md): the oracle takes only CAN frames, and frames with the RTR bit are skipped.*
+
+### A serial transport
+
+The UART message transport, in SIL through the host's serial port, moves here from the milestone above. The first use planned is open-robots' IMU (its v0.2).
 
 ### Raspberry Pi Pico bridge
 
@@ -233,7 +238,7 @@ These milestones keep their scope and exit criteria. They get a version number w
 **In scope.**
 
 - Pico firmware (RP2040 or RP2350, PIO): quadrature output as a rotary pattern, and pulse capture (PWM duty and direction).
-- open-robots grows to four motors.
+- open-robots gains motors driven by PWM and direction, four of them on one base.
 
 **Exit criteria**
 
